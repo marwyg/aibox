@@ -1,0 +1,188 @@
+[
+  {
+    "AutoRemove": false,
+    "Command": [
+      "/sbin/init"
+    ],
+    "CreatedAt": "2 hours ago",
+    "CIDFile": "",
+    "Exited": false,
+    "ExitedAt": -62135596800,
+    "ExitCode": 0,
+    "ExposedPorts": null,
+    "Id": "9f2c4b7d1e3a5c6f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7",
+    "Image": "localhost/aibox-demo:latest",
+    "ImageID": "5d1a7a1bbf4d9d0f6b8a4c6f0e2b7a9c3d4e5f60718293a4b5c6d7e8f9012345",
+    "IsInfra": false,
+    "Labels": {
+      "aibox": "true",
+      "aibox.name": "demo",
+      "io.buildah.version": "1.42.2"
+    },
+    "Mounts": [
+      "/home/anna",
+      "/home/anna/host-share",
+      "/run/aibox/wayland-0"
+    ],
+    "Names": [
+      "aibox-demo"
+    ],
+    "Namespaces": {},
+    "Networks": [],
+    "Pid": 48213,
+    "Pod": "",
+    "PodName": "",
+    "Ports": [
+      {
+        "host_ip": "127.0.0.1",
+        "container_port": 20000,
+        "host_port": 20000,
+        "range": 3,
+        "protocol": "tcp"
+      }
+    ],
+    "Restarts": 0,
+    "Size": null,
+    "StartedAt": 1794563160,
+    "State": "running",
+    "Status": "Up 2 hours",
+    "Created": 1794563100
+  },
+  {
+    "AutoRemove": false,
+    "Command": [
+      "sleep",
+      "infinity"
+    ],
+    "CreatedAt": "2 hours ago",
+    "CIDFile": "",
+    "Exited": false,
+    "ExitedAt": -62135596800,
+    "ExitCode": 0,
+    "ExposedPorts": null,
+    "Id": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+    "Image": "localhost/aibox-web:latest",
+    "ImageID": "5d1a7a1bbf4d9d0f6b8a4c6f0e2b7a9c3d4e5f60718293a4b5c6d7e8f9012345",
+    "IsInfra": false,
+    "Labels": {
+      "aibox": "true",
+      "aibox.name": "web",
+      "io.buildah.version": "1.42.2"
+    },
+    "Mounts": [
+      "/home/anna",
+      "/home/anna/host-share"
+    ],
+    "Names": [
+      "aibox-web"
+    ],
+    "Namespaces": {},
+    "Networks": [],
+    "Pid": 0,
+    "Pod": "",
+    "PodName": "",
+    "Ports": [
+      {
+        "host_ip": "127.0.0.1",
+        "container_port": 20003,
+        "host_port": 20003,
+        "range": 1,
+        "protocol": "tcp"
+      }
+    ],
+    "Restarts": 0,
+    "Size": null,
+    "StartedAt": 0,
+    "State": "created",
+    "Status": "Created",
+    "Created": 1794563100
+  },
+  {
+    "AutoRemove": false,
+    "Command": [
+      "/sbin/init"
+    ],
+    "CreatedAt": "2 hours ago",
+    "CIDFile": "",
+    "Exited": true,
+    "ExitedAt": 1794303600,
+    "ExitCode": 0,
+    "ExposedPorts": null,
+    "Id": "77aa88bb99cc00dd11ee22ff33445566778899aabbccddeeff00112233445566",
+    "Image": "localhost/aibox-old:latest",
+    "ImageID": "5d1a7a1bbf4d9d0f6b8a4c6f0e2b7a9c3d4e5f60718293a4b5c6d7e8f9012345",
+    "IsInfra": false,
+    "Labels": {
+      "aibox": "true",
+      "aibox.name": "old",
+      "io.buildah.version": "1.42.2"
+    },
+    "Mounts": [
+      "/home/anna",
+      "/home/anna/host-share"
+    ],
+    "Names": [
+      "aibox-old"
+    ],
+    "Namespaces": {},
+    "Networks": [],
+    "Pid": 0,
+    "Pod": "",
+    "PodName": "",
+    "Ports": null,
+    "Restarts": 0,
+    "Size": null,
+    "StartedAt": 1794300000,
+    "State": "exited",
+    "Status": "Exited (0) 3 days ago",
+    "Created": 1794563100
+  },
+  {
+    "AutoRemove": false,
+    "Command": [
+      "/sbin/init"
+    ],
+    "CreatedAt": "2 hours ago",
+    "CIDFile": "",
+    "Exited": false,
+    "ExitedAt": -62135596800,
+    "ExitCode": 0,
+    "ExposedPorts": null,
+    "Id": "0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b",
+    "Image": "localhost/aibox-frozen:latest",
+    "ImageID": "5d1a7a1bbf4d9d0f6b8a4c6f0e2b7a9c3d4e5f60718293a4b5c6d7e8f9012345",
+    "IsInfra": false,
+    "Labels": {
+      "aibox": "true",
+      "aibox.name": "frozen",
+      "io.buildah.version": "1.42.2"
+    },
+    "Mounts": [
+      "/home/anna",
+      "/home/anna/host-share"
+    ],
+    "Names": [
+      "aibox-frozen"
+    ],
+    "Namespaces": {},
+    "Networks": [],
+    "Pid": 51877,
+    "Pod": "",
+    "PodName": "",
+    "Ports": [
+      {
+        "host_ip": "127.0.0.1",
+        "container_port": 20010,
+        "host_port": 20010,
+        "range": 2,
+        "protocol": "tcp"
+      }
+    ],
+    "Restarts": 0,
+    "Size": null,
+    "StartedAt": 1794563200,
+    "State": "paused",
+    "Status": "Paused",
+    "Created": 1794563100
+  }
+]

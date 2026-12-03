@@ -1,0 +1,127 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"aibox/internal/box"
+	"aibox/internal/container"
+	"aibox/internal/podman"
+	"aibox/internal/xauthority"
+)
+
+func newStartCommand(app *App) *cobra.Command {
+	return &cobra.Command{
+		Use:   "start [name]",
+		Short: "Start a box without entering it",
+		Long: "Start a box without opening a shell in it, for example to have its services and\n" +
+			"servers running. `aibox enter` starts a box by itself, so this is rarely needed.",
+		Args:              atMostOneBoxName,
+		ValidArgsFunction: app.completeBoxNames,
+		RunE: app.withBoxNamePreferring("Which box do you want to start?",
+			listPreference{
+				prefer:       func(state podman.ContainerState) bool { return state == podman.ContainerStopped },
+				needsNothing: func(state podman.ContainerState) bool { return state == podman.ContainerRunning },
+				nothingToDo:  "Every box is running already.",
+			},
+			func(name string) error {
+				return app.start(name)
+			}),
+	}
+}
+
+func (app *App) start(name string) error {
+	savedBox, err := app.Store.LoadBox(name)
+	if err != nil {
+		return err
+	}
+	if err := app.ensureRunning(savedBox); err != nil {
+		return err
+	}
+	app.say("Box %q is running.", name)
+	return nil
+}
+
+// ensureRunning starts the container of a box unless it is running already.
+// `aibox enter` uses it too.
+func (app *App) ensureRunning(savedBox box.Box) error {
+	state, err := app.Podman.ContainerState(savedBox.ContainerName())
+	if err != nil {
+		return err
+	}
+
+	switch state {
+	case podman.ContainerMissing:
+		return fmt.Errorf("box %q has settings but no container, probably because building it failed; "+
+			"run `aibox rebuild %s`", savedBox.Name, savedBox.Name)
+	case podman.ContainerStopped:
+		if err := app.startContainer(savedBox); err != nil {
+			return err
+		}
+	}
+
+	// Also a box that was running already needs the key: the user may have logged
+	// in again since the box was started, and the old key is then worthless.
+	app.shareXAuthority(savedBox)
+	app.installAgents(savedBox)
+	return nil
+}
+
+// startContainer starts the container of a stopped box.
+func (app *App) startContainer(savedBox box.Box) error {
+	if err := app.Podman.StartContainer(savedBox.ContainerName()); err != nil {
+		return fmt.Errorf("%w%s", err, app.hintForFailedStart(savedBox))
+	}
+
+	// systemd needs a moment to boot. A shell opened earlier would lack the user's
+	// runtime directory and session bus for as long as it runs.
+	if savedBox.Systemd {
+		if err := app.Podman.WaitForUserSession(savedBox.ContainerName(), savedBox.User); err != nil {
+			app.note("systemd in box %q has not finished starting; `systemctl --user` may not work "+
+				"in a shell opened now. (%v)", savedBox.Name, err)
+		}
+	}
+	return nil
+}
+
+// shareXAuthority gives a box that may open windows through X11 the current key
+// of the X server, without which the X server turns its programs away. Desktops
+// make a new key at every login, so the key is copied every time the box is
+// started or entered. A box without the key still works, only its X11 windows
+// do not open; a failure is therefore a note, not an error.
+func (app *App) shareXAuthority(savedBox box.Box) {
+	if !container.SharesX11(savedBox, app.Host) || app.Host.XAuthorityFile == "" {
+		// Without a key file the X server lets programs in by other rules, such
+		// as `xhost +si:localuser:<user>`, or not at all.
+		return
+	}
+	desktopKeys, err := os.ReadFile(app.Host.XAuthorityFile)
+	if err != nil {
+		app.note("programs in box %q cannot open X11 windows: reading the key of the X server: %v", savedBox.Name, err)
+		return
+	}
+	boxKeys, err := xauthority.ForBox(desktopKeys, app.Host.X11DisplayNumber())
+	if err == nil {
+		err = app.Podman.CopyXAuthority(savedBox.ContainerName(), savedBox.User, container.XAuthorityFileInBox, boxKeys)
+	}
+	if err != nil {
+		app.note("programs in box %q cannot open X11 windows: %v", savedBox.Name, err)
+	}
+}
+
+// hintForFailedStart explains the most likely reason why a box does not start:
+// the box shares the socket of the desktop's display server, and that socket is
+// not there. This happens after starting aibox outside the desktop session, for
+// example over SSH.
+func (app *App) hintForFailedStart(savedBox box.Box) string {
+	waylandIsMissing := savedBox.Display.UsesWayland() && !app.Host.HasWayland()
+	x11IsMissing := savedBox.Display.UsesX11() && !app.Host.HasX11()
+	if !waylandIsMissing && !x11IsMissing {
+		return ""
+	}
+	return fmt.Sprintf("\n\nThis box shows its windows on your desktop, but aibox found no desktop session here. "+
+		"Start the box from a terminal on your desktop. To use the box without a desktop, "+
+		"run `aibox rebuild %s` here; it is then created without access to the display.", savedBox.Name)
+}

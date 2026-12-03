@@ -1,0 +1,126 @@
+package wizard
+
+import (
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+)
+
+// columnGap is the empty space between the titles and the values of the settings.
+const columnGap = 2
+
+// View is called by Bubble Tea after every Update to draw the current state.
+func (menu model) View() tea.View {
+	content := menu.menuView()
+	if menu.editor != nil {
+		content = menu.editor.view(menu.screen)
+	}
+	view := tea.NewView(content)
+	// The wizard uses the whole window, like an installer, and gives the terminal
+	// back as it was when it ends.
+	view.AltScreen = true
+	return view
+}
+
+// menuView draws the main menu: the settings with their values, a panel that
+// explains the highlighted row, the two actions, and the key hints.
+func (menu model) menuView() string {
+	texts := menu.options.Mode.texts()
+	width := menu.screen.textWidth()
+
+	header := titleStyle.Render(texts.title)
+	if texts.introduction != "" {
+		header += "\n" + wrap(texts.introduction, width)
+	}
+	actions := menuRow(menu.highlighted == menu.confirmRow(), texts.confirmLabel) + "\n" +
+		menuRow(menu.highlighted == menu.cancelRow(), "Cancel")
+
+	return menu.screen.page(
+		header,
+		menu.settingRows(width),
+		menu.panel(width),
+		actions,
+		keyHints(width, "↑/↓ move", "enter open", "esc cancel"),
+	)
+}
+
+// settingRows draws one line per setting, the titles in a left column and the
+// values in a right column.
+func (menu model) settingRows(width int) string {
+	titleWidth := 0
+	for _, menuSetting := range menu.settings {
+		titleWidth = max(titleWidth, lipgloss.Width(menuSetting.title))
+	}
+	titleColumn := lipgloss.NewStyle().Width(titleWidth + columnGap)
+	valueWidth := width - lipgloss.Width(plainMark) - titleWidth - columnGap
+
+	var rows []string
+	for row, menuSetting := range menu.settings {
+		title := titleColumn.Render(menuSetting.title)
+		value := menuSetting.shownInMenu(menu.draft, menu.options.Host)
+		valueStyle := lipgloss.NewStyle()
+		if menuSetting.lockedIn(menu.options.Mode) {
+			value += " (cannot be changed)"
+			valueStyle = subduedStyle
+		}
+		// A value that is too long for its column, such as a deep folder,
+		// continues on the next line instead of being cut off.
+		value = valueStyle.Render(wrapValue(value, valueWidth))
+		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, menuRow(row == menu.highlighted, title), value))
+	}
+	return strings.Join(rows, "\n")
+}
+
+// menuRow draws the left part of a row that the user can move to.
+func menuRow(isHighlighted bool, text string) string {
+	if isHighlighted {
+		return highlightedStyle.Render(highlightMark + text)
+	}
+	return plainMark + text
+}
+
+// panel draws the explanation of the highlighted row. It always has the height of
+// the tallest explanation, so that the actions below it stay in place while the
+// user moves through the menu.
+func (menu model) panel(width int) string {
+	var everyPanel []string
+	for row := range menu.settings {
+		everyPanel = append(everyPanel, menu.settingPanel(row, width))
+	}
+	everyPanel = append(everyPanel, menu.actionPanel(menu.confirmRow(), width), menu.actionPanel(menu.cancelRow(), width))
+
+	return withHeightOfTallest(everyPanel[menu.highlighted], everyPanel)
+}
+
+// settingPanel explains a setting: what it does and what its current value means
+// for the isolation of the box.
+func (menu model) settingPanel(row int, width int) string {
+	menuSetting := menu.settings[row]
+	explained := menuSetting.explanation(menu.options.Host)
+	if menuSetting.choices != nil {
+		current := menuSetting.currentChoice(menu.draft, menu.options.Host)
+		explained.hostNotes = append(explained.hostNotes, current.hostNote)
+		explained.securityNote = current.securityNote
+	}
+	if menuSetting.lockedIn(menu.options.Mode) {
+		// Not a fact about the host, but a remark of the same kind: it is shown
+		// in the same place and in the same way.
+		explained.hostNotes = append(explained.hostNotes, "This cannot be changed after the box has been created.")
+	}
+	return explained.render(width)
+}
+
+// actionPanel explains an action. For the confirm action it lists instead what
+// has to be changed before the draft can be confirmed, if there is anything.
+func (menu model) actionPanel(row int, width int) string {
+	texts := menu.options.Mode.texts()
+	if row == menu.cancelRow() {
+		return wrap(texts.cancelDescription, width)
+	}
+	problems := problemsOf(menu.options, menu.draft)
+	if len(problems) > 0 {
+		return renderProblems("Please change these settings first:", problems, width)
+	}
+	return wrap(texts.confirmDescription, width)
+}

@@ -1,0 +1,17 @@
+--name=aibox-demo
+--hostname=demo
+--tz=local
+--label=aibox=true
+--network=pasta:--host-lo-to-ns-lo
+--pid=private
+--ipc=private
+--uts=private
+--cgroupns=private
+--env-host=false
+--userns=keep-id
+--user=0:0
+--init
+--volume=aibox-demo-home:/home/anna
+--volume=/home/anna/aibox/demo:/home/anna/host-share:Z
+--env=AIBOX_NAME=demo
+localhost/aibox-demo

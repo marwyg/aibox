@@ -1,0 +1,47 @@
+# The AI agents that aibox can install in a box.
+#
+# Each entry is one agent. Its key (the name in brackets) is what box.toml and
+# defaults.toml store. aibox installs a chosen agent the first time the box is
+# started or entered after it was chosen, as the box user, in the home directory
+# of the box. There it survives rebuilds and updates itself.
+#
+# A user can change an entry, or add one, in ~/.config/aibox/agents.toml, in the
+# same format. That is the way out when an installer changes before aibox does.
+#
+#   title        the name shown in the menu
+#   description  one sentence for the menu
+#   website      where the agent is documented
+#   install      shell command that installs it; runs in a login shell as the box user
+#   check        shell command that succeeds when it is installed
+#   path         folders in the home directory that hold its commands; they are
+#                added to PATH in every shell of the box
+#   packages     packages it needs, per distribution; installed when the box is built
+
+[antigravity]
+title = "Antigravity CLI"
+description = "Google's coding agent for the terminal (command: agy), the successor of Gemini CLI."
+website = "https://antigravity.google"
+install = "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+check = "agy --version"
+path = [".local/bin"]
+packages = { fedora = ["curl"] }
+
+[claude-code]
+title = "Claude Code"
+description = "Anthropic's coding agent for the terminal (command: claude)."
+website = "https://code.claude.com"
+install = "curl -fsSL https://claude.ai/install.sh | bash"
+check = "claude --version"
+path = [".local/bin"]
+packages = { fedora = ["curl"] }
+
+[opencode]
+title = "OpenCode"
+description = "An open-source coding agent for the terminal that works with many AI providers (command: opencode)."
+website = "https://opencode.ai"
+# --no-modify-path: aibox puts the folder on PATH itself (see path), so the
+# installer does not need to change ~/.bashrc.
+install = "curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path"
+check = "opencode --version"
+path = [".opencode/bin"]
+packages = { fedora = ["curl", "tar"] }

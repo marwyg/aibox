@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+#
+# End-to-end test of aibox on a real computer.
+#
+# The unit tests never start a container. This script does: it creates a real box with
+# your defaults (or aibox's recommended ones), checks from the inside that everything
+# works the way aibox promises, and deletes the box again.
+#
+# Usage:   scripts/host-test.sh
+#          AIBOX_TEST_DISPLAY=wayland+x11 scripts/host-test.sh
+# Needs:   podman, go, curl. Run it as your normal user inside your desktop session.
+#
+# AIBOX_TEST_DISPLAY sets the display setting of the test box: off, wayland,
+# wayland+x11 or x11. Without it the box gets your defaults.
+#
+# Every check prints PASS, FAIL or SKIP. If something fails, the full output of this
+# script is what a bug report needs.
+
+set -u
+
+cd "$(dirname "$0")/.."
+
+box_name="selftest-$$"
+container="aibox-${box_name}"
+aibox="./bin/aibox"
+passed=0
+failed=0
+skipped=0
+
+pass() { echo "PASS  $1"; passed=$((passed + 1)); }
+fail() { echo "FAIL  $1"; [ -n "${2:-}" ] && echo "      $2"; failed=$((failed + 1)); }
+skip() { echo "SKIP  $1"; skipped=$((skipped + 1)); }
+
+# Runs a command inside the box as the box user, in a login shell like `aibox enter` does.
+in_box() { podman exec --user "$USER" "$container" bash -lc "$1"; }
+
+# check "description" command...   passes when the command succeeds.
+check() {
+	local description="$1"
+	shift
+	local output
+	if output="$("$@" 2>&1)"; then
+		pass "$description"
+	else
+		fail "$description" "$output"
+	fi
+}
+
+cleanup() {
+	echo
+	echo "== Cleaning up"
+	"$aibox" delete "$box_name" --yes --delete-shared-folder || true
+}
+
+echo "== Host"
+echo "podman:  $(podman --version 2>&1)"
+echo "system:  $(. /etc/os-release && echo "$PRETTY_NAME")"
+echo "session: XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-} XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-} DISPLAY=${DISPLAY:-}"
+echo "selinux: $(getenforce 2>/dev/null || echo "not installed")"
+echo
+
+echo "== Building aibox"
+go build -o "$aibox" ./cmd/aibox || { echo "The build failed."; exit 1; }
+
+echo
+echo "== aibox doctor"
+"$aibox" doctor
+
+# Images that no tag points to any more. A box must not leave one behind.
+dangling_images() { podman images --quiet --filter label=aibox=true --filter dangling=true | sort -u | wc -l; }
+dangling_images_before="$(dangling_images)"
+
+create_options=(--yes)
+if [ -n "${AIBOX_TEST_DISPLAY:-}" ]; then
+	settings_file="$(mktemp)"
+	echo "display = \"${AIBOX_TEST_DISPLAY}\"" > "$settings_file"
+	create_options+=(--from "$settings_file")
+fi
+
+echo
+echo "== Creating box ${box_name}"
+if ! "$aibox" create "$box_name" "${create_options[@]}"; then
+	echo "FAIL  aibox create"
+	cleanup
+	exit 1
+fi
+trap cleanup EXIT
+pass "aibox create"
+
+box_file="${XDG_DATA_HOME:-$HOME/.local/share}/aibox/boxes/${box_name}/box.toml"
+setting() { sed -n "s/^$1 = //p" "$box_file" | tr -d '"'; }
+shared_folder="$(setting shared_folder)"
+first_port="$(setting first_port)"
+port_count="$(setting port_count)"
+display="$(setting display)"
+gpu="$(setting gpu)"
+systemd="$(setting systemd)"
+echo "settings: display=${display} gpu=${gpu} systemd=${systemd} ports=${first_port}+${port_count} shared=${shared_folder}"
+
+echo
+echo "== Starting"
+check "aibox start" "$aibox" start "$box_name"
+check "aibox list shows the box as running" sh -c "'$aibox' list | grep '$box_name' | grep -q running"
+
+echo
+echo "== Identity"
+check "the hostname is the box name" test "$(in_box hostname)" = "$box_name"
+check "the box user has your name" test "$(in_box 'id -un')" = "$USER"
+check "the box user has your user id" test "$(in_box 'id -u')" = "$(id -u)"
+check "the home directory is /home/$USER" test "$(in_box 'echo $HOME')" = "/home/$USER"
+check "the home directory is writable" in_box 'touch ~/.aibox-selftest'
+check "sudo works without a password" in_box 'sudo -n true'
+check "AIBOX_NAME is set" test "$(in_box 'echo $AIBOX_NAME')" = "$box_name"
+check "XDG_RUNTIME_DIR points to an existing directory" in_box 'test -d "$XDG_RUNTIME_DIR" && test -w "$XDG_RUNTIME_DIR"'
+if [ "$systemd" = "true" ]; then
+	# `aibox start` waits for systemd, so even the first shell after a cold start
+	# gets the directory that systemd creates, not the stand-in in /tmp.
+	check "the first shell after starting has the runtime directory of systemd" test "$(in_box 'echo $XDG_RUNTIME_DIR')" = "/run/user/$(id -u)"
+fi
+check "the prompt shows (aibox)" sh -c "podman exec --user '$USER' '$container' bash -lic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
+check "manual pages are installed" in_box 'man -w ls'
+
+echo
+echo "== Shared folder"
+echo "from the host" > "${shared_folder}/host-file"
+check "a file created on the host is visible in the box" in_box 'grep -q "from the host" ~/host-share/host-file'
+check "the box can create files in the shared folder" in_box 'echo "from the box" > ~/host-share/box-file'
+check "a file created in the box belongs to you on the host" test "$(stat -c %U "${shared_folder}/box-file" 2>&1)" = "$USER"
+check "your real home directory is not visible in the box" sh -c "! podman exec '$container' test -e '/home/$USER/.ssh' && ! podman exec '$container' test -e '$HOME/.bash_history'"
+
+echo
+echo "== Isolation"
+# Root in the box must be an unprivileged id on this computer, not you and not root.
+in_box 'sudo touch ~/host-share/root-file'
+owner_of_root_file="$(stat -c %u "${shared_folder}/root-file" 2>&1)"
+if [ "$owner_of_root_file" != "0" ] && [ "$owner_of_root_file" != "$(id -u)" ]; then
+	pass "a file created by root in the box belongs to an unprivileged id here (${owner_of_root_file})"
+else
+	fail "a file created by root in the box belongs to an unprivileged id here" "owner: ${owner_of_root_file}"
+fi
+in_box 'sudo rm ~/host-share/root-file'
+check "the box has its own process list" test "$(podman exec "$container" sh -c 'ls -d /proc/[0-9]* | wc -l')" -lt "$(ls -d /proc/[0-9]* | wc -l)"
+check "the box does not see the environment of this computer" sh -c "! podman exec '$container' printenv XDG_SESSION_ID"
+check "the box has no devices that control monitors" sh -c "! podman exec '$container' sh -c 'ls /dev/dri/card* 2>/dev/null | grep -q .'"
+echo "info  SELinux label of the box: $(podman exec "$container" cat /proc/1/attr/current 2>&1 | tr -d '\0')"
+echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts host.containers.internal' 2>&1 || echo 'not known')"
+
+echo
+echo "== Forwarded ports"
+if [ "${port_count:-0}" -gt 0 ]; then
+	# Every check opens http://localhost:<port>/ like a user would. On the host,
+	# "localhost" means ::1 first; nothing listens there, so the connection is
+	# refused and curl, like browsers, tries 127.0.0.1 next.
+	for bind_address in 127.0.0.1 0.0.0.0 localhost; do
+		# 127.0.0.1 is the default of many development servers, 0.0.0.0 what
+		# containers are usually told to use, and "localhost" what Vite and Node
+		# use (in the box it means 127.0.0.1, see /etc/gai.conf there).
+		podman exec --detach --user "$USER" "$container" python3 -m http.server "$first_port" --bind "$bind_address" >/dev/null
+		sleep 2
+		check "a server on ${bind_address}:${first_port} in the box is reachable as localhost from the host" curl --silent --fail --max-time 5 --output /dev/null "http://localhost:${first_port}/"
+		in_box "pkill -f http.server" || true
+		sleep 0.5
+	done
+
+	check "the ports are bound to 127.0.0.1 only" sh -c "podman port '$container' | grep -q '127.0.0.1:${first_port}' && ! podman port '$container' | grep -v -- '-> 127.0.0.1:'"
+else
+	skip "forwarded ports (the box has none)"
+fi
+
+echo
+echo "== systemd"
+if [ "$systemd" = "true" ]; then
+	state="$(in_box 'systemctl is-system-running --wait' 2>&1)"
+	if [ "$state" = "running" ] || [ "$state" = "degraded" ]; then
+		pass "systemd has booted (${state})"
+		[ "$state" = "degraded" ] && in_box 'systemctl --failed --no-pager' | sed 's/^/      /'
+	else
+		fail "systemd has booted" "$state"
+	fi
+	check "the user service manager is running" in_box 'systemctl --user is-system-running --wait || systemctl --user status >/dev/null'
+else
+	skip "systemd (switched off for this box)"
+fi
+
+echo
+echo "== Display"
+connect_to_socket='import os, socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])'
+case "$display" in
+wayland*)
+	check "WAYLAND_DISPLAY names a socket in the box" in_box 'test -S "$WAYLAND_DISPLAY"'
+	check "the box can connect to the Wayland socket" in_box "python3 -c '$connect_to_socket' \"\$WAYLAND_DISPLAY\""
+	;;
+esac
+case "$display" in
+*x11)
+	x11_socket="/tmp/.X11-unix/X$(in_box 'echo ${DISPLAY#:}' | cut -d. -f1)"
+	check "DISPLAY names a socket in the box" in_box "test -S '$x11_socket'"
+	check "the box can connect to the X11 socket" in_box "python3 -c '$connect_to_socket' '$x11_socket'"
+	check "the key of the X server is in the box, readable by the box user only" in_box 'test "$(stat -c "%U %a" "$XAUTHORITY")" = "$(id -un) 600"'
+	# This sends the first message of the X11 protocol with the key from the file
+	# that XAUTHORITY names; the server answers 1 for "accepted". Without a key,
+	# GNOME and KDE turn every program away.
+	check "the X server accepts the box user with the key that aibox copied in" in_box "python3 - '$x11_socket' <<'PYTHON'
+import os, socket, struct, sys
+
+def fields(data):
+    position = 0
+    while position < len(data):
+        family, = struct.unpack('>H', data[position:position + 2]); position += 2
+        values = []
+        for _ in range(4):
+            length, = struct.unpack('>H', data[position:position + 2]); position += 2
+            values.append(data[position:position + length]); position += length
+        yield family, values
+
+display = os.environ['DISPLAY'].lstrip(':').split('.')[0].encode()
+with open(os.environ['XAUTHORITY'], 'rb') as file:
+    keys = [(name, key) for family, (address, number, name, key) in fields(file.read())
+            if number in (display, b'') and name == b'MIT-MAGIC-COOKIE-1']
+if not keys:
+    sys.exit('no key for this display')
+name, key = keys[0]
+padding = lambda data: data + b'\\0' * (-len(data) % 4)
+connection = socket.socket(socket.AF_UNIX)
+connection.connect(sys.argv[1])
+connection.sendall(struct.pack('<BxHHHHxx', 0x6c, 11, 0, len(name), len(key)) + padding(name) + padding(key))
+sys.exit(0 if connection.recv(1) == b'\\x01' else 'the X server refused the key')
+PYTHON"
+	;;
+esac
+[ "$display" = "off" ] && skip "display (switched off for this box)"
+
+echo
+echo "== GPU"
+if [ "$gpu" = "true" ]; then
+	check "a render device is usable by the box user" in_box 'for device in /dev/dri/renderD*; do test -r "$device" && test -w "$device" && exit 0; done; exit 1'
+	if [ -e /proc/driver/nvidia/version ]; then
+		check "nvidia-smi works in the box" in_box 'nvidia-smi'
+	fi
+else
+	skip "GPU (switched off for this box)"
+fi
+
+echo
+echo "== Stop, rebuild, keep the home directory"
+check "aibox stop" "$aibox" stop "$box_name"
+check "aibox list shows the box as stopped" sh -c "'$aibox' list | grep '$box_name' | grep -q stopped"
+check "aibox rebuild" "$aibox" rebuild "$box_name"
+check "aibox start after rebuild" "$aibox" start "$box_name"
+check "the home directory survived the rebuild" in_box 'test -e ~/.aibox-selftest'
+check "the shared folder survived the rebuild" in_box 'test -e ~/host-share/box-file'
+
+trap - EXIT
+cleanup
+check "the box is gone after delete" sh -c "! podman container exists '$container'"
+check "no image of the box was left behind" test "$(dangling_images)" -le "$dangling_images_before"
+check "the shared folder was removed as requested" sh -c "! test -e '$shared_folder'"
+
+echo
+echo "== Result: ${passed} passed, ${failed} failed, ${skipped} skipped"
+if command -v ausearch >/dev/null && [ "$(getenforce 2>/dev/null)" = "Enforcing" ]; then
+	echo "To see whether SELinux blocked anything during this test, run:"
+	echo "  sudo ausearch --message avc --start recent"
+fi
+[ "$failed" -eq 0 ]
