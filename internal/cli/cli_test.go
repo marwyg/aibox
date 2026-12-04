@@ -691,10 +691,99 @@ func TestEditWithoutChangesDoesNothing(t *testing.T) {
 
 	test.mustRun(t, "edit", "webshop")
 
-	if len(test.podman.Calls) != callsBefore {
+	// aibox may look at the container, to see whether it was built with these settings.
+	if test.podmanChangedSomethingSince(callsBefore) {
 		t.Errorf("podman was called although nothing changed: %v", test.podman.Calls[callsBefore:])
 	}
 	assertContains(t, test.output.String(), "Nothing was changed.")
+}
+
+// containerBuiltWith returns what podman lists for the container of a box that
+// was created with the given settings and is in the given state.
+func containerBuiltWith(builtBox box.Box, state string) string {
+	return fmt.Sprintf(`[{"Names":[%q],"State":%q,"Labels":{"aibox":"true",%q:%q}}]`,
+		builtBox.ContainerName(), state, box.SettingsLabel, builtBox.SettingsFingerprint())
+}
+
+// boxWhoseSettingsChangedAfterItWasBuilt creates box "webshop" and then saves a
+// changed setting without building, as a failed `aibox edit` leaves it: the
+// container still has the graphics card, the settings say it has none.
+func boxWhoseSettingsChangedAfterItWasBuilt(t *testing.T, state string) *testApp {
+	t.Helper()
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	built, _ := test.Store.LoadBox("webshop")
+	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) { savedBox.GPU = false })
+	test.podman.Respond([]string{"ps"}, containerBuiltWith(built, state), nil)
+	test.output.Reset()
+	return test
+}
+
+func TestCreateLabelsTheContainerWithTheFingerprintOfItsSettings(t *testing.T) {
+	test := newTestApp(t)
+
+	test.mustRun(t, "create", "webshop", "--yes")
+
+	created, _ := test.Store.LoadBox("webshop")
+	assertContains(t, test.lastCall(t, "create").String(), "--label=aibox.settings="+created.SettingsFingerprint())
+}
+
+func TestEnterAndStartSayThatABoxStillHasItsPreviousSettings(t *testing.T) {
+	for _, command := range []string{"enter", "start"} {
+		test := boxWhoseSettingsChangedAfterItWasBuilt(t, "running")
+
+		test.mustRun(t, command, "webshop")
+
+		output := strings.Join(strings.Fields(test.output.String()), " ")
+		assertContains(t, output, `Note: the settings of box "webshop" were changed after it was built`)
+		assertContains(t, output, "`aibox rebuild webshop`")
+	}
+}
+
+func TestEnterSaysNothingAboutSettingsForABoxThatWasBuiltWithThem(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	built, _ := test.Store.LoadBox("webshop")
+	test.output.Reset()
+
+	for name, listed := range map[string]string{
+		"built with the saved settings":      containerBuiltWith(built, "running"),
+		"made by an aibox without the label": containerList("aibox-webshop", "running", 20000, 3),
+	} {
+		test.podman.Respond([]string{"ps"}, listed, nil)
+		test.mustRun(t, "enter", "webshop")
+		if strings.Contains(test.output.String(), "previous") {
+			t.Errorf("%s: aibox claims that the box has other settings:\n%s", name, test.output)
+		}
+	}
+}
+
+func TestListNamesTheBoxesThatStillHaveTheirPreviousSettings(t *testing.T) {
+	test := boxWhoseSettingsChangedAfterItWasBuilt(t, "running")
+
+	test.mustRun(t, "list")
+
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	assertContains(t, output, "webshop running")
+	assertContains(t, output, `Note: the settings of box "webshop" were changed after it was built`)
+}
+
+func TestEditBuildsABoxThatWasNotBuiltWithItsSettingsEvenWithoutAChange(t *testing.T) {
+	// The user follows the advice after a failed build, opens the menu again and
+	// confirms without another change. "Nothing was changed." would leave the
+	// box with its previous settings for good.
+	test := boxWhoseSettingsChangedAfterItWasBuilt(t, "exited")
+	callsBefore := len(test.podman.Calls)
+
+	test.mustRun(t, "edit", "webshop")
+
+	got := strings.Join(test.podmanCommands()[callsBefore:], " ")
+	for _, wanted := range []string{"build", "rm", "create"} {
+		if !slices.Contains(strings.Fields(got), wanted) {
+			t.Errorf("podman was called as %q, want a build that replaces the container", got)
+		}
+	}
+	assertContains(t, strings.Join(strings.Fields(test.output.String()), " "), "was not built with them yet")
 }
 
 func TestEditMayPickFromTheBoxesOwnPortsWhenTheirNumberChanges(t *testing.T) {

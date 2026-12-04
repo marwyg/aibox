@@ -2,6 +2,7 @@
 --hostname=demo
 --tz=local
 --label=aibox=true
+--label=aibox.settings=fa47929de41aea8a
 --network=pasta:--host-lo-to-ns-lo
 --pid=private
 --ipc=private

@@ -266,6 +266,27 @@ func TestContainerStatesReadsTheListFromPodman(t *testing.T) {
 	}
 }
 
+func TestContainersReadsTheFingerprintOfTheSettings(t *testing.T) {
+	fake := &FakeRunner{}
+	fake.Respond([]string{"ps"}, readSample(t, "ps-aibox.json"), nil)
+
+	containers, err := NewClient(fake).Containers()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := containers["aibox-demo"]; got != (Container{State: ContainerRunning, SettingsFingerprint: "fa47929de41aea8a"}) {
+		t.Errorf("got %+v for the container with the label", got)
+	}
+	// A container that an older aibox created has no such label.
+	if got := containers["aibox-web"]; got != (Container{State: ContainerStopped}) {
+		t.Errorf("got %+v for the container without the label", got)
+	}
+	if got := containers["aibox-unknown"]; got != (Container{}) {
+		t.Errorf("a name that is not in the map gives %+v, want a missing container", got)
+	}
+}
+
 func TestContainerState(t *testing.T) {
 	cases := []struct {
 		name          string

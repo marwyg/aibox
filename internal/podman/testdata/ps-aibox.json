@@ -17,6 +17,7 @@
     "Labels": {
       "aibox": "true",
       "aibox.name": "demo",
+      "aibox.settings": "fa47929de41aea8a",
       "io.buildah.version": "1.42.2"
     },
     "Mounts": [

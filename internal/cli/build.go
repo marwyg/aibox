@@ -150,6 +150,23 @@ func (app *App) buildImage(savedBox box.Box, mode buildMode) error {
 	return nil
 }
 
+// builtWithOtherSettings reports whether the container of a box was created with
+// other settings than the saved ones. That is the state after a build that
+// failed or was stopped, and after box.toml was changed by hand: the box is not
+// what its settings say until it is built again. A container from an older
+// aibox carries no fingerprint, and nothing is claimed about it.
+func builtWithOtherSettings(savedBox box.Box, found podman.Container) bool {
+	return found.State != podman.ContainerMissing &&
+		found.SettingsFingerprint != "" &&
+		found.SettingsFingerprint != savedBox.SettingsFingerprint()
+}
+
+// previousSettingsNote is what the user is told about such a box.
+func previousSettingsNote(name string) string {
+	return fmt.Sprintf("the settings of box %q were changed after it was built, so it still has its previous "+
+		"settings, also for what it can reach. Run `aibox rebuild %s` to build it with the saved settings.", name, name)
+}
+
 // watchInterrupt is App.WatchInterrupt for an app that may have none.
 func (app *App) watchInterrupt() (interrupted func() bool, stop func()) {
 	if app.WatchInterrupt == nil {

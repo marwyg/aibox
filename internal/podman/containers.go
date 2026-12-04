@@ -37,26 +37,59 @@ func (state ContainerState) String() string {
 	return "missing"
 }
 
-// ContainerState returns the state of the container with this name.
-func (client Client) ContainerState(name string) (ContainerState, error) {
+// Container is what aibox needs to know about the container of a box.
+//
+// The zero value describes a container that does not exist. Looking up a name
+// that is not in the map returned by Containers therefore gives the right answer.
+type Container struct {
+	State ContainerState
+
+	// SettingsFingerprint is the value of the label box.SettingsLabel: the
+	// fingerprint of the settings the container was created with. It is empty
+	// for a container that an older aibox created without the label.
+	SettingsFingerprint string
+}
+
+// Container returns the state and the settings fingerprint of the container with this name.
+func (client Client) Container(name string) (Container, error) {
 	// The name filter is a regular expression that matches anywhere in a name.
 	// "^" and "$" make it match the whole name only, so that asking for "aibox-web"
 	// does not find "aibox-web-2".
 	containers, err := client.listContainers("--filter", "name=^"+regexp.QuoteMeta(name)+"$")
 	if err != nil {
-		return ContainerMissing, fmt.Errorf("looking up the container %q: %w", name, err)
+		return Container{}, fmt.Errorf("looking up the container %q: %w", name, err)
 	}
-	return statesByName(containers)[name], nil
+	return containersByName(containers)[name], nil
+}
+
+// ContainerState returns the state of the container with this name.
+func (client Client) ContainerState(name string) (ContainerState, error) {
+	found, err := client.Container(name)
+	return found.State, err
+}
+
+// Containers returns every container that aibox created, keyed by container
+// name. Containers of other programs are left out.
+func (client Client) Containers() (map[string]Container, error) {
+	containers, err := client.listContainers("--filter", "label="+box.MadeByAiboxLabel)
+	if err != nil {
+		return nil, fmt.Errorf("listing the containers of aibox: %w", err)
+	}
+	return containersByName(containers), nil
 }
 
 // ContainerStates returns the state of every container that aibox created,
 // keyed by container name. Containers of other programs are left out.
 func (client Client) ContainerStates() (map[string]ContainerState, error) {
-	containers, err := client.listContainers("--filter", "label="+box.MadeByAiboxLabel)
+	containers, err := client.Containers()
 	if err != nil {
-		return nil, fmt.Errorf("listing the containers of aibox: %w", err)
+		return nil, err
 	}
-	return statesByName(containers), nil
+	states := map[string]ContainerState{}
+	for name, found := range containers {
+		states[name] = found.State
+	}
+	return states, nil
 }
 
 // PublishedHostPorts returns every port on the host that a container of this
@@ -101,6 +134,9 @@ type listedContainer struct {
 
 	// Ports lists the published ports. It is null for a container without any.
 	Ports []publishedPortRange `json:"Ports"`
+
+	// Labels are the labels of the container, among them the ones aibox sets.
+	Labels map[string]string `json:"Labels"`
 }
 
 // publishedPortRange is one entry of "Ports": Range ports in a row, starting at
@@ -137,17 +173,18 @@ func (client Client) listContainers(filterArguments ...string) ([]listedContaine
 	return containers, nil
 }
 
-// statesByName turns a container list into the state of each container by name.
-func statesByName(containers []listedContainer) map[string]ContainerState {
-	states := map[string]ContainerState{}
-	for _, container := range containers {
-		state := ContainerStopped
-		if container.State == "running" {
-			state = ContainerRunning
+// containersByName turns a container list into what aibox reads of each
+// container, by name.
+func containersByName(containers []listedContainer) map[string]Container {
+	byName := map[string]Container{}
+	for _, listed := range containers {
+		found := Container{State: ContainerStopped, SettingsFingerprint: listed.Labels[box.SettingsLabel]}
+		if listed.State == "running" {
+			found.State = ContainerRunning
 		}
-		for _, name := range container.Names {
-			states[name] = state
+		for _, name := range listed.Names {
+			byName[name] = found
 		}
 	}
-	return states
+	return byName
 }

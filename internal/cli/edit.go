@@ -71,24 +71,35 @@ func (app *App) edit(name string) error {
 	}
 
 	if reflect.DeepEqual(changedBox, savedBox) {
-		app.say("Nothing was changed.")
-		return nil
-	}
-
-	if err := app.saveBox(changedBox); err != nil {
+		found, err := app.Podman.Container(savedBox.ContainerName())
+		if err != nil {
+			return err
+		}
+		if !builtWithOtherSettings(savedBox, found) {
+			app.say("Nothing was changed.")
+			return nil
+		}
+		// An earlier build with these settings failed or was stopped. The user
+		// confirmed them again, so this time they are built.
+		app.sayWrapped("The settings were not changed, but box %q was not built with them yet. Building it now.", name)
+	} else if err := app.saveBox(changedBox); err != nil {
 		return err
 	}
 	if err := app.buildBox(changedBox, buildWithCache); err != nil {
 		if stoppedByTheUser(err) {
-			return fmt.Errorf("%w\n\nThe new settings are saved, but the box itself was not changed. To build it "+
+			return fmt.Errorf("%w\n\nThe new settings are saved, but the box itself was not changed: it keeps its "+
+				"previous settings, also for what it can reach, until a build finishes. To build it "+
 				"with the new settings, run `aibox rebuild %s`. To change the settings back, run `aibox edit %s`",
 				err, name, name)
 		}
 		if failedBecauseOfASetting(err) {
-			return fmt.Errorf("%w\n\nThe new settings are saved", err)
+			return fmt.Errorf("%w\n\nThe new settings are saved, but the box itself was not changed: it keeps its "+
+				"previous settings, also for what it can reach, until a build succeeds", err)
 		}
-		return fmt.Errorf("%w\n\nThe new settings are saved. To change them and build again, run `aibox edit %s`. "+
-			"To build again with the same settings, run `aibox rebuild %s`", err, name, name)
+		return fmt.Errorf("%w\n\nThe new settings are saved, but the box itself was not changed: it keeps its "+
+			"previous settings, also for what it can reach, until a build succeeds. To change the settings and "+
+			"build again, run `aibox edit %s`. To build again with the same settings, run `aibox rebuild %s`",
+			err, name, name)
 	}
 
 	// Building replaces the container, so the box is stopped now, even if it was running.

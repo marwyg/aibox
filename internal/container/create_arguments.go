@@ -52,6 +52,11 @@ func CreateArguments(resolvedBox box.Box, hostFacts host.Host) []string {
 	// podman for the state of all boxes at once.
 	arguments = append(arguments, "--label="+box.MadeByAiboxLabel)
 
+	// The settings this container is created with, in short. aibox compares it
+	// later with the saved settings to notice a box that was not rebuilt after
+	// its settings changed.
+	arguments = append(arguments, "--label="+box.SettingsLabel+"="+resolvedBox.SettingsFingerprint())
+
 	// Podman gives a container its own network, process list, shared memory,
 	// hostname and control groups by default, and none of the host's environment
 	// variables. A containers.conf on the host can change each of these defaults,

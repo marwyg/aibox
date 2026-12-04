@@ -104,6 +104,11 @@ const NamePlaceholder = "{name}"
 // from the box name.
 const MadeByAiboxLabel = "aibox=true"
 
+// SettingsLabel is the name of the label that holds, on the container of a box,
+// the fingerprint of the settings the container was created with (see
+// Box.SettingsFingerprint).
+const SettingsLabel = "aibox.settings"
+
 // DisplaySettingTitle is what the settings menu calls the Display setting.
 // Messages that mention the setting use this name, so that the user finds it.
 const DisplaySettingTitle = "Open windows on your desktop"

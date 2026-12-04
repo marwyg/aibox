@@ -47,12 +47,17 @@ func (app *App) start(name string) error {
 // ensureRunning starts the container of a box unless it is running already.
 // `aibox enter` uses it too.
 func (app *App) ensureRunning(savedBox box.Box) error {
-	state, err := app.Podman.ContainerState(savedBox.ContainerName())
+	found, err := app.Podman.Container(savedBox.ContainerName())
 	if err != nil {
 		return err
 	}
+	if builtWithOtherSettings(savedBox, found) {
+		// The box works, so this is no error. But the user must not believe that
+		// a setting they switched off is off.
+		app.note("%s", previousSettingsNote(savedBox.Name))
+	}
 
-	switch state {
+	switch found.State {
 	case podman.ContainerMissing:
 		return fmt.Errorf("box %q has settings but no container, probably because building it failed; "+
 			"run `aibox rebuild %s`", savedBox.Name, savedBox.Name)

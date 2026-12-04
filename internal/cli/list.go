@@ -33,7 +33,7 @@ func (app *App) list() error {
 		return nil
 	}
 
-	states, err := app.Podman.ContainerStates()
+	containers, err := app.Podman.Containers()
 	if err != nil {
 		return err
 	}
@@ -43,9 +43,21 @@ func (app *App) list() error {
 	fmt.Fprintln(table, "NAME\tSTATE\tPORTS\tSHARED FOLDER")
 	for _, savedBox := range boxes {
 		fmt.Fprintf(table, "%s\t%s\t%s\t%s\n",
-			savedBox.Name, describeState(states[savedBox.ContainerName()]), describePorts(savedBox), savedBox.SharedFolder)
+			savedBox.Name, describeState(containers[savedBox.ContainerName()].State), describePorts(savedBox), savedBox.SharedFolder)
 	}
-	return table.Flush()
+	if err := table.Flush(); err != nil {
+		return err
+	}
+
+	// The table shows the saved settings. For a box that was not built with
+	// them, the ports and the folder above are not what the box has.
+	for _, savedBox := range boxes {
+		if builtWithOtherSettings(savedBox, containers[savedBox.ContainerName()]) {
+			app.say("")
+			app.note("%s", previousSettingsNote(savedBox.Name))
+		}
+	}
+	return nil
 }
 
 // describeState names the state of a box for the user. A box without a container
