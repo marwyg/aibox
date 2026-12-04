@@ -1165,6 +1165,56 @@ func TestDeleteCanRemoveTheSharedFolder(t *testing.T) {
 	}
 }
 
+func TestDeleteFinishesWhenOnlyTheImageCannotBeRemoved(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	created, _ := test.Store.LoadBox("webshop")
+	// What podman said in the test VM after a build had been stopped with ctrl+c.
+	test.podman.Respond([]string{"rmi"}, "", &podman.CommandError{
+		Arguments: []string{"rmi", "--ignore", "localhost/aibox-webshop"}, ExitCode: 2,
+		Message: "Error: image used by b28e5add39a9: image is in use by a container: " +
+			"consider listing external containers and force-removing image",
+	})
+	test.output.Reset()
+
+	// Not an error: container, home directory, settings and folder are gone as asked.
+	test.mustRun(t, "delete", "webshop", "--yes", "--delete-shared-folder")
+
+	if test.Store.BoxExists("webshop") {
+		t.Error("the settings of the box are still there, so `aibox list` would show it as \"not built\"")
+	}
+	if _, err := os.Stat(created.SharedFolder); !os.IsNotExist(err) {
+		t.Errorf("the shared folder should be gone, stat says: %v", err)
+	}
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	for _, want := range []string{
+		`Note: the image of box "webshop" could not be removed yet`,
+		"image is in use by a container", // podman's reason
+		"podman rmi localhost/aibox-webshop",
+		`Box "webshop" was deleted.`,
+	} {
+		assertContains(t, output, want)
+	}
+	// The command line that aibox ran belongs in the log, not on the screen.
+	if strings.Contains(output, "rmi --ignore") {
+		t.Errorf("the note shows aibox's own podman command:\n%s", test.output)
+	}
+}
+
+func TestDeleteStillStopsWhenTheHomeVolumeCannotBeRemoved(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	test.podman.Respond([]string{"volume", "rm"}, "", &podman.CommandError{ExitCode: 2, Message: "Error: volume is being used"})
+
+	err := test.run("delete", "webshop", "--yes")
+
+	// The home directory holds the user's work. If it is still there, the box
+	// must not vanish from `aibox list`, or nothing would point to it any more.
+	if err == nil || !test.Store.BoxExists("webshop") {
+		t.Errorf("expected an error and the settings to stay, got: %v", err)
+	}
+}
+
 func TestDeleteQuotesTheFolderInTheCommandItSuggests(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can delete every file, so the suggestion never appears")

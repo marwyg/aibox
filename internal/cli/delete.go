@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -87,9 +88,26 @@ func (app *App) deleteEverythingButTheSharedFolder(boxToDelete box.Box) error {
 		return err
 	}
 	if err := app.Podman.RemoveImage(boxToDelete.ImageName()); err != nil {
-		return err
+		// Podman keeps an image that something else still uses: another image
+		// built on top of it, or what a build that was stopped with ctrl+c left
+		// behind. Stopping here would leave a box without container and without
+		// home directory, shown as "not built", and its shared folder undeleted.
+		// The image only takes disk space, so the box is deleted all the same.
+		app.note("the image of box %q could not be removed yet, because podman still uses it (%s). It takes disk "+
+			"space but does nothing. To try again later:\n\n    podman rmi %s",
+			boxToDelete.Name, podmansOwnMessage(err), boxToDelete.ImageName())
 	}
 	return app.Store.DeleteBox(boxToDelete.Name)
+}
+
+// podmansOwnMessage returns what podman said about a failed command, without the
+// command line that aibox ran, or the whole error when podman said nothing.
+func podmansOwnMessage(err error) string {
+	var commandError *podman.CommandError
+	if errors.As(err, &commandError) && commandError.Message != "" {
+		return commandError.Message
+	}
+	return err.Error()
 }
 
 // deleteDamagedBox deletes a box whose settings cannot be read, so that a damaged
