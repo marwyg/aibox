@@ -40,11 +40,24 @@ func (app *App) Execute(arguments []string) error {
 	err := root.Execute()
 
 	if err != nil {
-		app.Activity.Record("failed: %v", err)
+		app.Activity.Record("failed: %s", failureForLog(err))
 	} else {
 		app.Activity.Record("finished")
 	}
 	return err
+}
+
+// failureForLog returns the text of an error for the "failed" record. What podman
+// said is left out of it: it is in the record of the podman command, a few lines
+// above, where every line of it is marked as not written by aibox. Repeating it
+// here without the mark would blur what the mark means.
+func failureForLog(err error) string {
+	text := err.Error()
+	var commandError *podman.CommandError
+	if errors.As(err, &commandError) && commandError.Message != "" {
+		text = strings.Replace(text, commandError.Message, "(podman's message is in the record of that command, above)", 1)
+	}
+	return text
 }
 
 // WatchPodman returns a runner that runs podman through runner, records every

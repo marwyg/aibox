@@ -95,7 +95,9 @@ func (app *App) deleteEverythingButTheSharedFolder(boxToDelete box.Box) error {
 		// home directory, shown as "not built", and its shared folder undeleted.
 		// The image only takes disk space, so the box is deleted all the same.
 		app.note("the image of box %q could not be removed yet, because podman still uses it (%s). It takes disk "+
-			"space but does nothing. To try again later:\n\n    podman rmi %s",
+			"space but does nothing. `podman ps --all --external` shows the container that still uses it, "+
+			"for example one that a build stopped with ctrl+c left behind; `podman rm --force <container id>` "+
+			"removes it. Then this removes the image:\n\n    podman rmi %s",
 			boxToDelete.Name, podmansOwnMessage(err), boxToDelete.ImageName())
 	}
 	return app.Store.DeleteBox(boxToDelete.Name)

@@ -44,6 +44,11 @@ func TestTheActivityLogRecordsFailuresWithPodmansAnswer(t *testing.T) {
 	// Podman's own words are on a line of their own, marked as not written by aibox.
 	assertContains(t, recorded, "    → exit status 125, 0.00 s\n")
 	assertContains(t, recorded, "    | Error: pasta failed\n")
+	// The "failed" record points to it and does not repeat it without the mark.
+	assertContains(t, recorded, "failed with exit status 125: (podman's message is in the record of that command, above)")
+	if strings.Count(recorded, "Error: pasta failed") != 1 {
+		t.Errorf("podman's message is in the log more than once:\n%s", recorded)
+	}
 	assertContains(t, recorded, "] failed: ")
 }
 

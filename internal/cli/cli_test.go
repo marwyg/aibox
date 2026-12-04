@@ -1157,7 +1157,7 @@ func TestRebuildGivesAStoppedBoxNewPortsWhenAnotherProgramTookOne(t *testing.T) 
 		}
 		wantPublish := fmt.Sprintf("--publish=127.0.0.1:%d-%d:", wantFirstPort, wantFirstPort+2)
 		assertContains(t, test.lastCall(t, "create").String(), wantPublish)
-		if said := strings.Contains(test.output.String(), "got new forwarded ports: 20002-20004"); said != (state == "exited") {
+		if said := strings.Contains(test.output.String(), "got new forwarded ports: 20002-20004 (instead of 20000-20002)"); said != (state == "exited") {
 			t.Errorf("box %s: told about new ports = %v:\n%s", state, said, test.output)
 		}
 	}
@@ -1462,6 +1462,8 @@ func TestDeleteFinishesWhenOnlyTheImageCannotBeRemoved(t *testing.T) {
 		`Note: the image of box "webshop" could not be removed yet`,
 		"image is in use by a container", // podman's reason
 		"podman rmi localhost/aibox-webshop",
+		// podman rmi alone fails as long as the container is there: say how to find it.
+		"`podman ps --all --external` shows the container that still uses it",
 		`Box "webshop" was deleted.`,
 	} {
 		assertContains(t, output, want)

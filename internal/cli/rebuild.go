@@ -74,6 +74,7 @@ func (app *App) rebuild(name string, skipConfirmation bool) error {
 	}
 
 	if app.needsNewPorts(savedBox, state) {
+		previousPorts := savedBox.PortRange()
 		savedBox, err = app.pickPorts(savedBox, nil)
 		if err != nil {
 			return err
@@ -81,7 +82,12 @@ func (app *App) rebuild(name string, skipConfirmation bool) error {
 		if err := app.saveBox(savedBox); err != nil {
 			return err
 		}
-		app.say("Box %q got new forwarded ports: %s", name, describePorts(savedBox))
+		if previousPorts == "" {
+			app.say("Box %q got new forwarded ports: %s", name, describePorts(savedBox))
+		} else {
+			// Whatever the user opened at the old ports is at the new ones now.
+			app.say("Box %q got new forwarded ports: %s (instead of %s)", name, describePorts(savedBox), previousPorts)
+		}
 	}
 
 	if err := app.buildBox(savedBox, buildFromScratch); err != nil {
