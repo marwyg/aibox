@@ -25,7 +25,7 @@ type Invocation struct {
 func (invocation Invocation) CommandLine() string {
 	words := []string{"podman"}
 	for _, argument := range invocation.Arguments {
-		words = append(words, shellQuoted(argument))
+		words = append(words, ShellQuoted(argument))
 	}
 	return strings.Join(words, " ")
 }
@@ -86,9 +86,10 @@ func (watched WatchedRunner) RunInteractive(arguments ...string) (err error) {
 	return err
 }
 
-// shellQuoted returns an argument so that a shell reads it as one word: as it is
-// when that is safe, and in single quotes otherwise.
-func shellQuoted(argument string) string {
+// ShellQuoted returns an argument so that a shell reads it as one word: as it is
+// when that is safe, and in single quotes otherwise. Every command that aibox
+// shows for copying goes through it, so that a path with a space stays one path.
+func ShellQuoted(argument string) string {
 	if argument == "" {
 		return "''"
 	}

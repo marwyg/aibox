@@ -154,9 +154,11 @@ func (app *App) deleteSharedFolder(deletedBox box.Box) error {
 	if err := os.RemoveAll(sharedFolder); err != nil {
 		// Files that root created inside the box belong to an id that only exists
 		// in podman's user namespace. `podman unshare` runs a command inside it.
+		// The user copies this command, so the folder is quoted: without quotes a
+		// path with a space would name two other folders.
 		return fmt.Errorf("deleting the shared folder: %w\n\nFiles that were created as root inside the box "+
 			"cannot be deleted by your user directly. This removes them:\n\n    podman unshare rm -rf %s",
-			err, sharedFolder)
+			err, podman.ShellQuoted(sharedFolder))
 	}
 	app.say("Its shared folder was deleted: %s", sharedFolder)
 	return nil

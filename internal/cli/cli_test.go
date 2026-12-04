@@ -988,6 +988,34 @@ func TestDeleteCanRemoveTheSharedFolder(t *testing.T) {
 	}
 }
 
+func TestDeleteQuotesTheFolderInTheCommandItSuggests(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can delete every file, so the suggestion never appears")
+	}
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	sharedFolder := filepath.Join(test.Host.HomeDirectory, "work stuff", "webshop")
+	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) { savedBox.SharedFolder = sharedFolder })
+	// A folder that cannot be written to stands in for files that root created in
+	// the box: the user cannot delete what is inside it.
+	lockedFolder := filepath.Join(sharedFolder, "made-by-root")
+	if err := os.MkdirAll(filepath.Join(lockedFolder, "inside"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(lockedFolder, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(lockedFolder, 0o700) })
+
+	err := test.run("delete", "webshop", "--yes", "--delete-shared-folder")
+
+	if err == nil {
+		t.Fatal("expected an error, because the folder cannot be deleted completely")
+	}
+	// Unquoted, the command would delete "<home>/work" and "stuff/webshop".
+	assertContains(t, err.Error(), "podman unshare rm -rf '"+sharedFolder+"'")
+}
+
 func TestDeleteNeverRemovesADangerousSharedFolder(t *testing.T) {
 	test := newTestApp(t)
 	test.mustRun(t, "create", "webshop", "--yes")
