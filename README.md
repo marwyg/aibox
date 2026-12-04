@@ -373,6 +373,10 @@ make update-golden  # rewrite the expected Containerfiles and podman arguments a
 scripts/host-test.sh  # end-to-end test with real podman, on a real desktop
 ```
 
+On GitHub, every push and every pull request runs `make check`, checks that `go.mod` is tidy,
+and looks for known vulnerabilities in the libraries aibox uses
+([.github/workflows/check.yml](.github/workflows/check.yml)).
+
 The tests never start a container; they check the generated Containerfiles and podman
 arguments against files in `testdata/`. `scripts/host-test.sh` covers what only a real host can
 show.

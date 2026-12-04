@@ -1,0 +1,60 @@
+name: Something does not work
+description: aibox did something wrong, or said something that was not true.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. aibox is an alpha version that has run on one kind of computer
+        only, so reports from other computers are especially useful.
+
+        A security problem (a box that can reach more than it should) does not belong here:
+        use "Report a security problem privately" on the page before this one.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What did you do, and what happened?
+      description: The commands you ran and what aibox printed. Paste the text, not a picture of it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `aibox --version`
+      placeholder: aibox version 0.1.0-alpha
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `aibox doctor`
+      description: It names your podman version, your desktop and your graphics card.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution of your host computer
+      placeholder: Fedora 44
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The part of the activity log about it
+      description: |
+        The log is the file `~/.local/share/aibox/aibox.log`. It records every command of aibox
+        and every podman command it ran. Copy the lines from the failing command on.
+
+        Read it before you paste it: the log names your user, your folders and your boxes.
+      render: text
+    validations:
+      required: false

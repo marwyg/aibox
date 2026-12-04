@@ -1,0 +1,63 @@
+name: Result of the host test on my computer
+description: You ran scripts/host-test.sh, for example on a desktop or graphics card that aibox marks as "untested".
+labels: [host-test]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the report the README asks for. aibox says "untested" about every desktop and
+        graphics card it has not run on. A result from your computer, passed or failed, is how
+        that changes.
+
+        Run the script in a terminal on your desktop, from the folder of aibox:
+
+            scripts/host-test.sh
+
+        It creates a box with windows, the graphics card and three ports switched on, checks it
+        from the inside, and deletes it again. It does not change your boxes or your defaults.
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop
+      description: For example GNOME, KDE Plasma, Sway or Hyprland, and whether it runs on Wayland or X11.
+      placeholder: KDE Plasma 6 on Wayland
+    validations:
+      required: true
+  - type: input
+    id: graphics-card
+    attributes:
+      label: Graphics card
+      description: The maker and, for NVIDIA, whether the NVIDIA Container Toolkit is set up.
+      placeholder: AMD Radeon RX 7600
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution of your host computer
+      placeholder: Fedora 44
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: The whole output of `scripts/host-test.sh`
+      description: |
+        From the first line ("== Host") to the summary at the end. It names your user and the
+        folder of the test box; read it before you paste it.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `aibox doctor`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else you noticed
+    validations:
+      required: false

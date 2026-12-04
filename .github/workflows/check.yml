@@ -1,0 +1,39 @@
+# Runs the same checks as `make check` on a developer's computer, and two more
+# that need the network: that go.mod is tidy, and that no library aibox uses has
+# a known vulnerability.
+#
+# It does not start containers. The tests never do, and scripts/host-test.sh
+# needs a desktop session and a recent podman, which these runners do not have.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Once a week, so that a newly published vulnerability shows up without a push.
+  schedule:
+    - cron: "17 5 * * 1"
+
+# The checks only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # The actions are pinned to a commit, so that a changed tag cannot change
+      # what runs here. Dependabot proposes updates.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Formatting, go vet and all tests
+        run: make check
+
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+      - name: No known vulnerabilities in the code aibox uses
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

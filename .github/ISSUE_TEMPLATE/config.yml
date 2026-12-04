@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/marwyg/aibox/security/advisories/new
+    about: >-
+      If you found a way for a program in a box to reach something that
+      docs/SECURITY.md says it cannot reach, please report it here and not as a
+      public issue, so that it can be fixed before others learn of it.
