@@ -15,7 +15,7 @@ import (
 )
 
 // Version is the version of aibox, shown by `aibox --version`.
-const Version = "0.1.0"
+const Version = "0.1.0-alpha"
 
 // NewRootCommand returns the `aibox` command with all its subcommands.
 func NewRootCommand(app *App) *cobra.Command {

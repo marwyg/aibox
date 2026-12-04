@@ -74,6 +74,13 @@ func (app *App) doctor() error {
 	return nil
 }
 
+// untestedAdvice ends every finding about something aibox was never tried with.
+// The word "untested" is the same in the menu, in the summary after a build and
+// in docs/SECURITY.md.
+const untestedAdvice = "Untested means: aibox has not been tried with this yet.\n" +
+	"`scripts/host-test.sh` checks it on your host computer; please report\n" +
+	"what it says."
+
 func (app *App) checkPodman() finding {
 	version, err := app.Podman.Version()
 	if err != nil {
@@ -91,21 +98,27 @@ func (app *App) checkPodman() finding {
 func (app *App) checkDisplay() finding {
 	switch {
 	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandProtectsNothing:
-		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + ").",
+		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + "), untested with aibox.",
 			"This desktop does not keep programs apart the way GNOME and KDE Plasma do: a box that may\n" +
 				"open windows can capture your screen and send keystrokes to other programs. aibox\n" +
-				"therefore does not recommend letting boxes open windows here."}
+				"therefore does not recommend letting boxes open windows here.\n" +
+				untestedAdvice}
 	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandSharesClipboard:
-		return finding{levelGood, "Desktop: Wayland session found (" + app.Host.Desktop + ").",
-			"Boxes that may open windows cannot see other windows or keystrokes, but they can read\n" +
-				"and replace the clipboard at any time."}
+		// A note, not "ok": besides the clipboard there is an open suspicion.
+		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + "), untested with aibox.",
+			"By KDE's documentation, boxes that may open windows cannot see other\n" +
+				"windows or keystrokes, but they can read and replace the clipboard at\n" +
+				"any time. aibox has reason to think that a box may be able to do more\n" +
+				"here, up to sending keystrokes to other programs.\n" +
+				untestedAdvice}
 	case app.Host.HasWayland():
 		return finding{level: levelGood, summary: "Desktop: Wayland session found (" + app.Host.Desktop + "). " +
 			"Boxes that may open windows cannot see other windows or keystrokes."}
 	case app.Host.HasX11():
-		return finding{levelNote, "Desktop: X11 session found.",
+		return finding{levelNote, "Desktop: X11 session found, untested with aibox.",
 			"On X11, a program that may open windows can also read the keystrokes and windows of all\n" +
-				"other programs. Boxes that open windows are therefore much less isolated here than on Wayland."}
+				"other programs. Boxes that open windows are therefore much less isolated here than on Wayland.\n" +
+				untestedAdvice}
 	}
 	return finding{levelNote, "Desktop: no desktop session found.",
 		"Boxes created here cannot open windows. If you have a desktop, run aibox from a terminal on it."}
@@ -135,11 +148,17 @@ func (app *App) checkGraphicsCard() finding {
 				container.NvidiaToolkitSetupCommands +
 				"\naibox never runs sudo itself."}
 	case app.Host.NvidiaDriverLoaded:
-		return finding{level: levelGood, summary: "Graphics card: NVIDIA card found and ready for podman."}
+		return finding{levelGood, "Graphics card: NVIDIA card found and ready for podman, untested with aibox.",
+			untestedAdvice}
 	case app.Host.HasRenderDevices() && len(app.Host.GPUDrivers) > 0:
-		return finding{level: levelGood, summary: "Graphics card: found (driver: " + strings.Join(app.Host.GPUDrivers, ", ") + ")."}
+		found := finding{level: levelGood, summary: "Graphics card: found (driver: " + strings.Join(app.Host.GPUDrivers, ", ") + ")."}
+		if !app.Host.GraphicsCardIsTested() {
+			found.summary = strings.TrimSuffix(found.summary, ".") + ", untested with aibox."
+			found.advice = untestedAdvice
+		}
+		return found
 	case app.Host.HasRenderDevices():
-		return finding{level: levelGood, summary: "Graphics card: found."}
+		return finding{levelGood, "Graphics card: found, untested with aibox.", untestedAdvice}
 	}
 	return finding{level: levelNote, summary: "Graphics card: none found. Boxes work without one."}
 }

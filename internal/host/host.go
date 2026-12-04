@@ -111,6 +111,29 @@ func (host Host) HomeDirectories() []string {
 	return directories
 }
 
+// DesktopIsTested reports whether aibox has been run with real containers on the
+// kind of desktop this host has. So far that is GNOME on Wayland only. What aibox
+// says about every other desktop rests on that desktop's documentation, and
+// aibox says so (see package container).
+func (host Host) DesktopIsTested() bool {
+	return host.HasWayland() && host.WaylandProtection() == WaylandSeparatesPrograms
+}
+
+// GraphicsCardIsTested reports whether aibox has been run with real containers
+// on the kind of graphics card this host has. So far that is the virtual card of
+// a test computer only.
+func (host Host) GraphicsCardIsTested() bool {
+	if host.NvidiaDriverLoaded || len(host.GPUDrivers) == 0 {
+		return false
+	}
+	for _, driver := range host.GPUDrivers {
+		if driver != "virtio_gpu" {
+			return false
+		}
+	}
+	return true
+}
+
 // WaylandProtection says how well a Wayland desktop keeps the programs that show
 // windows on it apart from each other. It decides how much a box gains when the
 // Wayland socket is shared with it.

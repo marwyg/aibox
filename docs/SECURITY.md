@@ -83,14 +83,25 @@ your host computer, such as a web server, reads as well.
 
 What a program in a box can do with access to your desktop depends on the desktop.
 
-| Choice | A program in the box can then |
-|---|---|
-| No | not show any window. |
-| Wayland programs only, on GNOME | show windows, also ones that imitate other programs, and use the clipboard while its window is focused. It cannot see other windows or read keys typed into other programs. |
-| Wayland programs only, on KDE Plasma | additionally read and replace the clipboard at any time, which includes passwords you copy. |
-| Wayland programs only, on Sway, Hyprland and other desktops | capture your screen and send keystrokes to other programs, which amounts to control of your desktop session. aibox does not recommend this choice on these desktops, and treats every desktop it does not know the same way. |
-| Also older X11 programs (Wayland desktop) | additionally observe and control the programs on your desktop that still use X11, such as many Electron programs. If one of them is a terminal, the box can run commands as you. On an X11 desktop this choice shares nothing, because there the X11 server is the whole desktop. |
-| X11 (X11 desktop) | read every keystroke and the content of every window on your desktop, including your browser, and send input to other programs. On an X11 desktop this removes the isolation from your running programs. |
+| Choice | A program in the box can then | Tested with aibox |
+|---|---|---|
+| No | not show any window. | yes |
+| Wayland programs only, on GNOME | show windows, also ones that imitate other programs, and use the clipboard while its window is focused. It cannot see other windows or read keys typed into other programs. | yes |
+| Wayland programs only, on KDE Plasma | additionally read and replace the clipboard at any time, which includes passwords you copy. | **untested** |
+| Wayland programs only, on Sway, Hyprland and other desktops | capture your screen and send keystrokes to other programs, which amounts to control of your desktop session. aibox does not recommend this choice on these desktops, and treats every desktop it does not know the same way. | **untested** |
+| Also older X11 programs (Wayland desktop) | additionally observe and control the programs on your desktop that still use X11, such as many Electron programs. If one of them is a terminal, the box can run commands as you. On an X11 desktop this choice shares nothing, because there the X11 server is the whole desktop. | on GNOME; **untested** elsewhere |
+| X11 (X11 desktop) | read every keystroke and the content of every window on your desktop, including your browser, and send input to other programs. On an X11 desktop this removes the isolation from your running programs. | **untested** |
+
+"Untested" means that aibox has not been tried with real containers on that desktop. The row
+then says what the desktop's own documentation promises, and aibox shows the same word in the
+settings menu and in `aibox doctor` on such a computer. So far aibox has run on GNOME on
+Wayland only.
+
+For KDE Plasma there is more than a lack of testing. KDE decides by the program file which
+program may send keystrokes to others, and a box can install the same program file as your
+host computer has. Nobody has tried whether a box can use that. Until someone has, assume that
+a box that may open windows on KDE Plasma may be able to type into your other programs, as on
+Sway and Hyprland.
 
 For the two X11 choices, aibox copies the key of the X server (its "Xauthority cookie") into
 the box every time the box is started or entered, because GNOME and KDE Plasma create a new
@@ -109,12 +120,13 @@ Drivers are large and complex, so this is a larger attack surface than a box wit
 access.
 
 For AMD and Intel cards, only the devices for rendering are passed, not the ones that control
-monitors.
+monitors. This was checked with the virtual graphics card of a test computer; real AMD and
+Intel cards are **untested**.
 
 For NVIDIA cards, aibox asks for the card by the name that the NVIDIA Container Toolkit
 defines, and the toolkit decides which devices and libraries the box gets. That can include
-devices that control monitors. aibox has not been tested with NVIDIA cards yet, so this page
-makes no promise about them. SELinux confinement is switched off for such a box, as NVIDIA's
+devices that control monitors. NVIDIA cards are **untested**, so this page makes no promise
+about them. SELinux confinement is switched off for such a box, as NVIDIA's
 own documentation requires.
 
 ### Forwarded ports

@@ -38,6 +38,52 @@ const NetworkExposure = "Programs in the box can reach the internet, the devices
 const NetworkReminder = "Like every box, it can reach the internet and your local network; " +
 	"aibox cannot restrict that yet."
 
+// aibox is an alpha version that has run with real containers on one kind of
+// computer only: GNOME on Wayland with the virtual graphics card of a test
+// computer. What it says about anything else was never checked on real hardware.
+// Such a statement is marked with the word "untested", always the same word, at
+// the place where the user reads it. A mark goes away when the case was tested.
+const (
+	untestedDesktopNote = "Untested: aibox has not been tried on this desktop yet."
+
+	// For KDE Plasma there is more than a lack of testing. KWin decides by the
+	// program file which program may send input to others, and a box can install
+	// the same program file. Nobody has tried it, so it is a warning, not a fact.
+	untestedKDENote = untestedDesktopNote + " A box may be able to do more here, up to sending " +
+		"keystrokes to other programs."
+
+	untestedGraphicsCardNote = "Untested: aibox has only been tried with the virtual graphics card of a " +
+		"test computer so far."
+
+	untestedNvidiaNote = "Untested: aibox has not been tried with an NVIDIA card yet. The box may " +
+		"also get devices that control monitors."
+)
+
+// UntestedDesktopNote returns the note for a desktop that aibox was never tried
+// on, or "" for a tested desktop and for a host without a desktop session, about
+// which nothing is known.
+func UntestedDesktopNote(hostFacts host.Host) string {
+	switch {
+	case !hostFacts.HasWayland() && !hostFacts.HasX11(), hostFacts.DesktopIsTested():
+		return ""
+	case hostFacts.HasWayland() && hostFacts.WaylandProtection() == host.WaylandSharesClipboard:
+		return untestedKDENote
+	}
+	return untestedDesktopNote
+}
+
+// UntestedGraphicsCardNote returns the note for a graphics card that aibox was
+// never tried with, or "" for a tested one and for a host without any.
+func UntestedGraphicsCardNote(hostFacts host.Host) string {
+	switch {
+	case !hostFacts.HasGPU(), hostFacts.GraphicsCardIsTested():
+		return ""
+	case hostFacts.NvidiaDriverLoaded:
+		return untestedNvidiaNote
+	}
+	return untestedGraphicsCardNote
+}
+
 // DisplayExposure says what programs in a box can do on the desktop of this host
 // when the box has the given display setting. It is "" for a box without display.
 func DisplayExposure(display box.Display, hostFacts host.Host) string {
@@ -59,6 +105,9 @@ func DisplayExposure(display box.Display, hostFacts host.Host) string {
 
 	if hostFacts.SELinuxEnforcing {
 		exposure += " " + SELinuxExposure
+	}
+	if note := UntestedDesktopNote(hostFacts); note != "" {
+		exposure += " " + note
 	}
 	return exposure
 }
@@ -97,6 +146,9 @@ func GPUExposure(hostFacts host.Host) string {
 	if hostFacts.NvidiaDriverLoaded && hostFacts.NvidiaContainerToolkitReady && hostFacts.SELinuxEnforcing {
 		exposure += " " + SELinuxExposure
 	}
+	if note := UntestedGraphicsCardNote(hostFacts); note != "" {
+		exposure += " " + note
+	}
 	return exposure
 }
 
@@ -123,11 +175,24 @@ func Summary(resolvedBox box.Box, hostFacts host.Host) []string {
 	}
 
 	if sharedDisplay := displayThatIsShared(shared); sharedDisplay != box.DisplayOff {
-		summary = append(summary, "Windows on your desktop: "+displaySummary(sharedDisplay, hostFacts))
+		entry := "Windows on your desktop: " + displaySummary(sharedDisplay, hostFacts)
+		// The short form of the notes above; the menu and SECURITY.md have the rest.
+		switch UntestedDesktopNote(hostFacts) {
+		case "":
+		case untestedKDENote:
+			entry += " Untested on this desktop; a box may be able to do more."
+		default:
+			entry += " Untested on this desktop."
+		}
+		summary = append(summary, entry)
 	}
 
 	if len(shared.renderDevices) > 0 || shared.nvidia {
-		summary = append(summary, "Graphics card: direct access to the graphics driver of your host computer.")
+		entry := "Graphics card: direct access to the graphics driver of your host computer."
+		if UntestedGraphicsCardNote(hostFacts) != "" {
+			entry += " Untested with this kind of card."
+		}
+		summary = append(summary, entry)
 	}
 
 	if shared.withoutSELinux && hostFacts.SELinuxEnforcing {

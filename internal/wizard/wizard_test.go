@@ -428,6 +428,20 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	fedoraDesktop := createOptions()
 	fedoraDesktop.Host.SELinuxEnforcing = true
 
+	// KDE Plasma has the longest note of the display setting: SELinux, and that
+	// it is untested, with the warning.
+	kde := createOptions()
+	kde.Host.Desktop = "KDE"
+	kde.Host.SELinuxEnforcing = true
+	// An X11 desktop with a real graphics card: both settings carry the mark.
+	x11 := createOptions()
+	x11.Host = x11Host()
+	x11.Host.SELinuxEnforcing = true
+	x11.Host.GPUDrivers = []string{"amdgpu"}
+	x11.Draft = openDefaults(x11.Host)
+	x11.Draft.Name = "demo"
+	x11.Draft.Display = box.DisplayX11
+
 	// The confirm action of a running box has the longest text of all.
 	runningBox := editOptions()
 	runningBox.BoxIsRunning = true
@@ -435,6 +449,7 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	for name, options := range map[string]Options{
 		"create": createOptions(), "create with SELinux": fedoraDesktop,
 		"edit": editOptions(), "edit of a running box": runningBox, "setup": setupOptions(),
+		"create on KDE Plasma": kde, "create on an X11 desktop": x11,
 	} {
 		everyScreen(t, options, 80, 24, func(screenName string, session *testSession) {
 			if height := len(session.lines()); height > 24 {
@@ -508,6 +523,19 @@ func TestEscLeavesAtOnceWhenNothingWasChanged(t *testing.T) {
 		t.Errorf("finished=%v confirmed=%v, want true and false: there is nothing to ask about",
 			session.model.finished, session.model.confirmed)
 	}
+}
+
+func TestTheMenuMarksAnUntestedDesktop(t *testing.T) {
+	kde := createOptions()
+	kde.Host.Desktop = "KDE"
+	session := start(t, kde)
+	session.goTo(box.DisplaySettingTitle)
+	session.expectText("Untested: aibox has not been tried on this desktop yet", "may be able to do more here")
+
+	// GNOME on Wayland is what aibox was tested on.
+	session = start(t, createOptions())
+	session.goTo(box.DisplaySettingTitle)
+	session.expectNoText("Untested")
 }
 
 func TestSaveAndRebuildSaysWhatIsKeptAndWhatIsLost(t *testing.T) {

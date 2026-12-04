@@ -67,6 +67,64 @@ func TestTheFixedExposureSentencesSayWhatMatters(t *testing.T) {
 	}
 }
 
+func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
+	// The one kind of computer aibox has run on: GNOME on Wayland with the
+	// virtual graphics card of a test computer.
+	tested := waylandHost()
+	tested.GPUDrivers = []string{"virtio_gpu"}
+	kde := tested
+	kde.Desktop = "KDE"
+	sway := tested
+	sway.Desktop = "sway"
+	realCard := tested
+	realCard.GPUDrivers = []string{"amdgpu"}
+
+	for _, check := range []struct {
+		name            string
+		hostFacts       host.Host
+		display         box.Display
+		wantDisplayNote string // "" when nothing may be marked
+		wantCardNote    string
+	}{
+		{"the tested computer", tested, box.DisplayWayland, "", ""},
+		{"KDE Plasma", kde, box.DisplayWayland, "may be able to do more here, up to sending keystrokes", ""},
+		{"Sway", sway, box.DisplayWayland, "Untested: aibox has not been tried on this desktop yet", ""},
+		{"an X11 desktop", x11Host(), box.DisplayX11, "Untested: aibox has not been tried on this desktop yet", "Untested"},
+		{"a real AMD card", realCard, box.DisplayWayland, "", "only been tried with the virtual graphics card"},
+		{"an NVIDIA card", nvidiaHost(), box.DisplayWayland, "", "not been tried with an NVIDIA card yet"},
+		// Over SSH nothing is known about the desktop, so nothing is claimed about it.
+		{"no desktop session", hostWithoutDesktop(), box.DisplayWayland, "", ""},
+	} {
+		for what, got := range map[string]struct{ text, want string }{
+			"windows":       {DisplayExposure(check.display, check.hostFacts), check.wantDisplayNote},
+			"graphics card": {GPUExposure(check.hostFacts), check.wantCardNote},
+		} {
+			if got.want == "" && strings.Contains(got.text, "Untested") {
+				t.Errorf("%s, %s: marked as untested although it was tested or nothing is claimed:\n%s", check.name, what, got.text)
+			}
+			if got.want != "" && !strings.Contains(got.text, got.want) {
+				t.Errorf("%s, %s: should say %q:\n%s", check.name, what, got.want, got.text)
+			}
+		}
+	}
+
+	// Only KDE carries the warning; the plain mark must not turn into one.
+	if strings.Contains(DisplayExposure(box.DisplayWayland, sway), "may be able to do more") {
+		t.Error("Sway got the warning that is meant for KDE Plasma")
+	}
+
+	// The summary after a build uses the same word.
+	kdeBox := openBox(kde)
+	kdeBox.Display = box.DisplayWayland
+	summary := strings.Join(Summary(kdeBox, kde), "\n")
+	if !strings.Contains(summary, "Untested on this desktop; a box may be able to do more.") {
+		t.Errorf("the summary on KDE Plasma does not say that it is untested:\n%s", summary)
+	}
+	if strings.Contains(strings.Join(Summary(openBox(tested), tested), "\n"), "Untested") {
+		t.Error("the summary on the tested computer says \"untested\"")
+	}
+}
+
 func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
 	// The summary after a build is a short form of the sentences in the menu. A
 	// short form must not drop the point of the sentence or turn it around.

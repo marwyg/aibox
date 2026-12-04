@@ -20,6 +20,18 @@ Linux only. Fedora is the first supported distribution inside a box; the host ca
 with podman 5 or newer (aibox is tested with podman 5.8). `aibox doctor` tells you when your
 podman is too old.
 
+> **aibox is an alpha version.** It works, but it has run with real containers on one kind of
+> computer only: Fedora 44 with GNOME on Wayland, podman 5.8 and a virtual graphics card.
+> Settings and file formats may still change, and some things are not built yet (see
+> [Known limits](#known-limits)).
+>
+> What aibox says about anything else was never checked on real hardware: KDE Plasma, Sway,
+> Hyprland and other Wayland desktops, X11 desktops, NVIDIA cards, real AMD and Intel cards,
+> and other distributions on the host. Wherever aibox tells you about one of these, in the
+> settings menu, in `aibox doctor` or in [docs/SECURITY.md](docs/SECURITY.md), it marks the
+> statement with the word **untested**. If you have such a computer, run
+> `scripts/host-test.sh` and report what it says; that is how a mark goes away.
+
 ## What you get
 
 - **A settings menu that starts closed.** `aibox create` shows one menu with every setting and
@@ -345,10 +357,9 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU and memory limits,
   distributions other than Fedora.
-- aibox has been tested with real containers on Fedora 44 with GNOME on Wayland only. NVIDIA
-  cards, KDE Plasma, other Wayland desktops and X11 desktops have not been tested yet.
-  `scripts/host-test.sh` checks the real behaviour on your host computer; please run it and report
-  what fails.
+- aibox has been tested with real containers on Fedora 44 with GNOME on Wayland only (see the
+  note at the top). `scripts/host-test.sh` checks the real behaviour on your host computer;
+  please run it and report what fails.
 
 ## Development
 
