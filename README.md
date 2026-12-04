@@ -405,5 +405,7 @@ packages, from the inside out:
 
 aibox is licensed under the [Apache License, Version 2.0](LICENSE). You may use, change and
 pass it on, also in your own products, as long as the licence and the [NOTICE](NOTICE) file
-stay with it and changed files say that they were changed. The authors are named in
+stay with it and changed files say that they were changed.
+
+Copyright 2026 Martin Wygas. aibox was written with Claude, an AI model made by Anthropic; see
 [AUTHORS](AUTHORS).

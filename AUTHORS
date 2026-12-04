@@ -1,4 +1,9 @@
-# The aibox authors, in the order in which they joined.
+# Who made aibox
+
+Author and copyright holder:
 
 Martin Wygas
-Claude (the AI model made by Anthropic)
+
+aibox was written with Claude, an AI model made by Anthropic. Claude is named
+here, and as co-author of the commits, to say how the code came about. It is not
+a copyright holder.
