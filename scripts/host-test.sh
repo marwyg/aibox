@@ -2,16 +2,22 @@
 #
 # End-to-end test of aibox on a real computer.
 #
-# The unit tests never start a container. This script does: it creates a real box with
-# your defaults (or aibox's recommended ones), checks from the inside that everything
-# works the way aibox promises, and deletes the box again.
+# The unit tests never start a container. This script does: it creates a real box,
+# checks from the inside that everything works the way aibox promises, and deletes
+# the box again.
+#
+# The test box has everything switched on that your host computer offers: windows
+# on your desktop, the graphics card and three forwarded ports. The defaults that
+# aibox proposes switch all of these off, and a box without them would leave most
+# of the checks with nothing to check. Your own defaults are not changed.
 #
 # Usage:   scripts/host-test.sh
 #          AIBOX_TEST_DISPLAY=wayland+x11 scripts/host-test.sh
 # Needs:   podman, go, curl. Run it as your normal user inside your desktop session.
 #
 # AIBOX_TEST_DISPLAY sets the display setting of the test box: off, wayland,
-# wayland+x11 or x11. Without it the box gets your defaults.
+# wayland+x11 or x11. Without it the box gets "wayland" on a Wayland desktop, "x11"
+# on an X11 desktop, and "off" when there is no desktop session.
 #
 # Every check prints PASS, FAIL or SKIP. If something fails, the full output of this
 # script is what a bug report needs.
@@ -50,6 +56,7 @@ cleanup() {
 	echo
 	echo "== Cleaning up"
 	"$aibox" delete "$box_name" --yes --delete-shared-folder || true
+	rm -f "${settings_file:-}"
 }
 
 echo "== Host"
@@ -70,12 +77,23 @@ echo "== aibox doctor"
 dangling_images() { podman images --quiet --filter label=aibox=true --filter dangling=true | sort -u | wc -l; }
 dangling_images_before="$(dangling_images)"
 
-create_options=(--yes)
-if [ -n "${AIBOX_TEST_DISPLAY:-}" ]; then
-	settings_file="$(mktemp)"
-	echo "display = \"${AIBOX_TEST_DISPLAY}\"" > "$settings_file"
-	create_options+=(--from "$settings_file")
+test_display="${AIBOX_TEST_DISPLAY:-}"
+if [ -z "$test_display" ]; then
+	if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+		test_display="wayland"
+	elif [ -n "${DISPLAY:-}" ]; then
+		test_display="x11"
+	else
+		test_display="off"
+	fi
 fi
+settings_file="$(mktemp)"
+{
+	echo "display = \"${test_display}\""
+	echo "gpu = true"
+	echo "port_count = 3"
+} > "$settings_file"
+create_options=(--yes --from "$settings_file")
 
 echo
 echo "== Creating box ${box_name}"
