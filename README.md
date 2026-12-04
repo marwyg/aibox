@@ -6,7 +6,8 @@ An AI agent works best when it can run commands freely. On your own computer tha
 also read your SSH keys, your browser profile and every document you have. aibox gives the
 agent its own Linux system instead: a rootless [podman](https://podman.io) container, called a
 box, that feels like a normal installation but sees none of your private files. You share
-exactly one folder with it.
+exactly one folder with it. A box is not cut off from the network: programs in it can reach the
+internet and your local network (see [Security](#security)).
 
 ```
 $ aibox create webshop
@@ -31,11 +32,14 @@ podman is too old.
 - **A normal Linux system.** systemd, manual pages, an editor, git, a compiler and the usual
   command-line tools are installed. Your user in the box has your name and passwordless sudo.
 - **One shared folder per box.** `~/aibox/<box>/` on your host computer is `~/host-share` in the box.
-- **Windows and GPU, if you want them.** Programs in the box can open windows on your desktop
+- **Windows and the graphics card, if you want them.** Programs in the box can open windows on your desktop
   and use your graphics card.
 - **Forwarded ports.** Each box gets its own free ports, picked automatically from 20000 upward
   (for example 20000-20002). Use them for your apps in the box: a development server on one of
   them opens in the browser on your host computer at `localhost` and the same port number.
+  Only these ports are forwarded. A server on any other port, such as 3000 or 8080, cannot be
+  reached from your host computer, so start it on one of the box's ports. Inside the box,
+  `$AIBOX_PORTS` holds them (for example `20000-20002`).
 - **AI agents, installed for you.** Tick Claude Code, Antigravity CLI or OpenCode in the menu,
   and aibox installs them in the box the first time it starts. They update themselves.
 - **Rebuildable boxes.** The home directory lives in its own volume. Change a box's settings or
@@ -43,12 +47,26 @@ podman is too old.
 
 ## Install
 
+aibox is built from its source code for now. You need podman, git, make and Go 1.26.10 or
+newer. On Fedora:
+
+```
+sudo dnf install podman git make golang
+```
+
+Then:
+
 ```
 git clone <this repository>
 cd aibox
 make build
 install -D bin/aibox ~/.local/bin/aibox
 ```
+
+`make build` downloads the Go libraries that aibox uses; Go keeps them in `~/go` and its build
+cache in `~/.cache/go-build`. The last line puts the program into `~/.local/bin`. If your shell
+answers "command not found" to `aibox`, that folder is not on your `PATH` yet; on most
+distributions it is after you log in again.
 
 Then check that your host computer has everything aibox needs:
 
@@ -72,17 +90,21 @@ aibox completion bash > ~/.local/share/bash-completion/completions/aibox
 | Command | What it does |
 |---|---|
 | `aibox create [name]` | Create a box. Opens the settings menu. `--yes` skips it and uses your defaults; `--from box.toml` takes the settings of another box. |
-| `aibox enter [name]` | Open a shell in the box. Starts the box if it is not running. |
+| `aibox enter [name]` | Open a shell in the box. Starts the box if it is not running. Leaving the shell leaves the box running. |
 | `aibox list` | Show all boxes, whether they are running, their ports and shared folders. |
 | `aibox start [name]` / `aibox stop [name]` | Start or stop a box without entering it. `aibox stop --all` stops every running box. |
-| `aibox edit [name]` | Change the settings of a box in the menu, then rebuild it. |
-| `aibox rebuild [name]` | Build the box again from its settings, for example to get updated packages. |
-| `aibox delete [name]` | Delete a box and its home directory. The shared folder is kept. |
+| `aibox edit [name]` | Change the settings of a box in the menu, then rebuild it. Only the name and the user of a box cannot be changed. |
+| `aibox rebuild [name]` | Build the box again from its settings, for example to get updated packages. Asks first when the box is running; `--yes` skips the question. |
+| `aibox delete [name]` | Delete a box and its home directory. Asks first; `--yes` skips the question. The shared folder is kept unless you add `--delete-shared-folder`. |
 | `aibox setup` | Change your defaults for new boxes. |
-| `aibox doctor` | Check that podman, your desktop session and your GPU are ready for aibox. |
+| `aibox doctor` | Check that podman, your desktop session and your graphics card are ready for aibox. |
 
 Without a name, `enter`, `start`, `stop`, `edit`, `rebuild` and `delete` show your boxes with
 their state, and you choose one with the arrow keys and enter.
+
+A box keeps running after you leave its shell, with the programs you started in it and its
+forwarded ports, until you stop it with `aibox stop` or shut down your host computer.
+`aibox list` shows which boxes are running.
 
 ### Creating a box without the menu
 
@@ -106,20 +128,31 @@ The settings are `distribution`, `release`, `systemd`, `packages`, `agents` (the
 `"wayland+x11"` or `"x11"`), `gpu` and `port_count`. A `name` in the file is used when you give
 none on the command line. A file with a setting that aibox does not know, such as a misspelled
 one, is refused, so that a typo never gives you a more open box than you asked for. The shared
-folder and the ports are never taken from the file: every box gets its own. `packages` replaces the whole list of
-your defaults, so a file that adds one package must list the others too; copying the list from
-your `defaults.toml` is the easiest way. The `box.toml` of an existing box (see below) is a
-complete example.
+folder and the ports are never taken from the file: every box gets its own.
+
+`packages` replaces the whole list of your defaults, so a file that adds one package must list
+the others too; copying the list from your `defaults.toml` is the easiest way. The `box.toml`
+of an existing box (see below) shows the format; give the new box a name on the command line
+when you use one.
 
 ## What survives what
 
-| | Shared folder | Home directory in the box | AI agents and your logins to them | Packages installed by hand |
+| | Shared folder | Home directory in the box | AI agents and your logins to them | Everything else in the box |
 |---|---|---|---|---|
 | `aibox stop` / restart of your host computer | kept | kept | kept | kept |
 | `aibox edit` / `aibox rebuild` | kept | kept | kept | **lost** |
 | `aibox delete` | kept | **lost** | **lost** | **lost** |
 
-Packages you want to keep across rebuilds belong in the box's package list (`aibox edit`).
+"Everything else" is all that lies outside the home directory and the shared folder: packages
+installed by hand with `sudo dnf install`, changed files in `/etc`, services you enabled, and
+the data of services, for example of a database in `/var/lib`. `aibox edit` and `aibox rebuild`
+replace the box with a newly built one, and only the home directory and the shared folder are
+carried over. Both also stop a running box, which ends every program in it.
+
+- Packages you want to keep across rebuilds belong in the box's package list (`aibox edit`).
+- What you install into your home directory is kept, for example Python packages installed with
+  `pip install --user`, or tools that install themselves into `~/.local`.
+- Keep data that matters, such as a database, in the home directory or in the shared folder.
 
 ## AI agents
 
@@ -133,9 +166,25 @@ The setting "AI agents" in the menu offers these agents. None is ticked unless y
 
 The first time you start or enter a box after choosing an agent, aibox runs the agent's
 official installer inside the box. The agent goes into the box's home directory, so it survives
-rebuilds and keeps itself up to date; aibox only checks that it is still there. Log in to each
-agent once per box, inside the box. Your logins on your host computer are not shared with boxes,
+rebuilds and keeps itself up to date; aibox only checks that it is still there.
+
+To work with an agent, enter the box, go to the shared folder and start it there, so that the
+files it works on are the ones you see on your host computer:
+
+```
+$ aibox enter webshop
+[anna@webshop (aibox) ~]$ cd ~/host-share
+[anna@webshop (aibox) host-share]$ claude
+```
+
+Log in to each agent once per box, inside the box. A box has no browser of its own, so an agent
+that logs in through a web page prints a link instead of opening it. Open that link in the
+browser on your host computer and follow what the agent says; usually you copy a code from the
+web page back into the terminal. Your logins on your host computer are not shared with boxes,
 on purpose: a login in a box can be used by every program in that box.
+
+Unticking an agent in `aibox edit` stops aibox from installing it again. It does not remove the
+agent or its login from the box's home directory.
 
 If an installer fails, for example because its maker changed it, the box still opens. aibox
 says how to install the agent by hand and tries again the next time.
@@ -196,6 +245,64 @@ Two habits that matter:
 In podman, a box is the container `aibox-<name>`, the image `localhost/aibox-<name>` and the
 volume `aibox-<name>-home`.
 
+If `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is set, aibox uses those folders in place of
+`~/.config` and `~/.local/share`.
+
+## Updating aibox
+
+```
+cd aibox
+git pull
+make build
+install -D bin/aibox ~/.local/bin/aibox
+```
+
+Your boxes keep working as they are. When a new version changes how boxes are built, an
+existing box gets that change the next time you run `aibox rebuild` for it.
+
+## Removing aibox
+
+1. Delete your boxes. `aibox list` shows them; for each one:
+
+   ```
+   aibox delete <name>
+   ```
+
+   The shared folder of a box is kept unless you add `--delete-shared-folder`.
+
+2. Remove the program, its settings, its log and the completion file:
+
+   ```
+   rm ~/.local/bin/aibox ~/.local/share/bash-completion/completions/aibox
+   rm -r ~/.config/aibox ~/.local/share/aibox
+   ```
+
+3. Remove what is left of your shared folders, if you no longer need it: `~/aibox/` unless you
+   chose another place. Files that were created as root inside a box cannot be deleted by your
+   user directly; `podman unshare rm -rf <folder>` removes them.
+
+4. Give back the disk space that podman still holds. aibox does not remove the Fedora image that
+   every box is built from, because other containers of yours may use it:
+
+   ```
+   podman rmi registry.fedoraproject.org/fedora:latest
+   podman image prune
+   ```
+
+   If you chose another Fedora release for a box, the image ends with that release in place
+   of `latest`; `podman images` lists what is there.
+
+   If podman answers that an image is still in use, a build that was stopped with ctrl+c has
+   left something behind. `podman ps --all --external` shows it, and
+   `podman rm --force <container id>` removes it.
+
+Two things stay that aibox cannot take back by itself:
+
+- On a host computer with SELinux, a folder that was shared with a box keeps the SELinux label
+  it got for that. `restorecon -R <folder>` restores the usual label.
+- `make build` left Go's libraries in `~/go` and its build cache in `~/.cache/go-build`. If you
+  do not use Go for anything else, both can be deleted.
+
 ## The activity log
 
 Every aibox command adds a record of what it did to `~/.local/share/aibox/aibox.log`:
@@ -225,9 +332,11 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
 
 ## Known limits
 
-- Display and GPU settings are fixed when the box is created. After logging out of your desktop
+- The connection to your desktop is made when a box is built. After logging out of your desktop
   and in again, restart the box (`aibox stop`, then `aibox enter`) so that it picks up the new
-  display socket.
+  display socket. If windows still do not open, the socket has another name now: run
+  `aibox rebuild`. Whether a box may open windows or use the graphics card can be changed at
+  any time with `aibox edit`.
 - Browsers in a box may need to be started with `--no-sandbox`, because their own sandbox
   cannot be set up inside a container.
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
