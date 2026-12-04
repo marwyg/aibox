@@ -1056,6 +1056,24 @@ func TestRebuildRepeatsEveryBuildStepAndReplacesTheContainer(t *testing.T) {
 	}
 }
 
+func TestRebuildSaysWhatIsKeptAndWhatIsLostBeforeItBuilds(t *testing.T) {
+	// For a stopped box as well: nothing is asked, but the user is told while
+	// there is still time to press ctrl+c.
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	test.output.Reset()
+
+	test.mustRun(t, "rebuild", "webshop")
+
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	said := strings.Index(output, "The home directory and the shared folder are kept. Everything else in the box is built anew: "+
+		"packages installed by hand, changed system files and the data of services are lost.")
+	building := strings.Index(output, "Building the image")
+	if said < 0 || building < 0 || said > building {
+		t.Errorf("what is kept and lost must be said before the build starts:\n%s", test.output)
+	}
+}
+
 func TestRebuildAsksBeforeItStopsARunningBox(t *testing.T) {
 	for _, check := range []struct {
 		name        string

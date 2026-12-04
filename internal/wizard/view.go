@@ -139,5 +139,15 @@ func (menu model) actionPanel(row int, width int) string {
 	return wrap(description, width)
 }
 
+// WhatBuildingAgainKeeps says what is left of a box after it was built again. The
+// menu shows it where `aibox edit` is confirmed, and `aibox rebuild` prints it
+// before it starts: afterwards it is too late to save anything.
+//
+// Building again replaces the whole box with a new one. Only the home directory,
+// which lives in its own volume, and the shared folder are carried over, so it is
+// not only packages that go.
+const WhatBuildingAgainKeeps = "The home directory and the shared folder are kept. Everything else in the box " +
+	"is built anew: packages installed by hand, changed system files and the data of services are lost."
+
 // RunningBoxWarning is what the user is told before a running box is built again.
 const RunningBoxWarning = "The box is running: it will be stopped, and every program in it ends."

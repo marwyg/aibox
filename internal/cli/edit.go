@@ -16,8 +16,9 @@ func newEditCommand(app *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "edit [name]",
 		Short: "Change the settings of a box and rebuild it",
-		Long: "Change the settings of a box in the menu. The box is then rebuilt: its home directory\n" +
-			"and shared folder are kept, packages that were installed by hand inside the box are lost.\n" +
+		Long: "Change the settings of a box in the menu. The box is then built again: its home directory\n" +
+			"and shared folder are kept. Everything else in the box is built anew: packages installed\n" +
+			"by hand, changed system files and the data of services are lost.\n" +
 			"A running box is stopped by this, which ends every program in it; the menu says so.",
 		Args:              atMostOneBoxName,
 		ValidArgsFunction: app.completeBoxNames,

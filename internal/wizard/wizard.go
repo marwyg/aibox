@@ -122,8 +122,7 @@ func (mode Mode) texts() modeTexts {
 			title:        "Change the settings of a box",
 			confirmLabel: "Save and rebuild",
 			confirmDescription: "Saves the settings and builds the box again with them. " +
-				"The home directory inside the box is kept. Packages that were installed " +
-				"by hand inside the box are not kept. " + container.NetworkReminder,
+				WhatBuildingAgainKeeps + " " + container.NetworkReminder,
 			cancelDescription: "Leaves without changing the box.",
 		}
 	case ModeSetup:

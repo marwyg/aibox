@@ -8,6 +8,7 @@ import (
 
 	"aibox/internal/box"
 	"aibox/internal/podman"
+	"aibox/internal/wizard"
 )
 
 func newRebuildCommand(app *App) *cobra.Command {
@@ -16,8 +17,9 @@ func newRebuildCommand(app *App) *cobra.Command {
 		Use:   "rebuild [name]",
 		Short: "Build a box again from its settings",
 		Long: "Build a box again from its settings, with the current versions of all packages. The home\n" +
-			"directory and shared folder are kept, packages that were installed by hand inside the box\n" +
-			"are lost. A running box is stopped, which ends every program in it; aibox asks first.",
+			"directory and the shared folder are kept. Everything else in the box is built anew:\n" +
+			"packages installed by hand, changed system files and the data of services are lost.\n" +
+			"A running box is stopped, which ends every program in it; aibox asks first.",
 		Args:              atMostOneBoxName,
 		ValidArgsFunction: app.completeBoxNames,
 		RunE: app.withBoxName("Which box do you want to rebuild?", func(name string) error {
@@ -44,6 +46,10 @@ func (app *App) rebuild(name string, skipConfirmation bool) error {
 	if err := box.SharedFolderConflict(savedBox, app.loadBoxes()); err != nil {
 		return err
 	}
+
+	// Said before the question and the build, for every box, running or not: this
+	// is the last moment to move something into the home directory or the package list.
+	app.sayWrapped("%s", wizard.WhatBuildingAgainKeeps)
 
 	// Building replaces the container, and with it everything that runs in the
 	// box: a shell, a server, an AI agent in the middle of its work. Like delete,

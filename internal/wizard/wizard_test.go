@@ -510,6 +510,22 @@ func TestEscLeavesAtOnceWhenNothingWasChanged(t *testing.T) {
 	}
 }
 
+func TestSaveAndRebuildSaysWhatIsKeptAndWhatIsLost(t *testing.T) {
+	session := start(t, editOptions())
+	session.goToConfirm()
+
+	screen := strings.Join(strings.Fields(strings.Join(session.lines(), " ")), " ")
+	// Not only packages: everything outside the home directory goes.
+	for _, want := range []string{
+		"The home directory and the shared folder are kept.",
+		"packages installed by hand, changed system files and the data of services are lost.",
+	} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("the confirm action should say %q, but the screen shows:\n%s", want, strings.Join(session.lines(), "\n"))
+		}
+	}
+}
+
 func TestSaveAndRebuildWarnsThatARunningBoxIsStopped(t *testing.T) {
 	running := editOptions()
 	running.BoxIsRunning = true
