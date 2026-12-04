@@ -1093,6 +1093,76 @@ func TestAQuestionWithoutAnAnswerSaysHowToGoOnWithoutIt(t *testing.T) {
 	}
 }
 
+// podmansWordsForATakenPort is what podman 5.8.9 said in VM round 7 when another
+// program held a port of the box.
+const podmansWordsForATakenPort = "Error: unable to start container \"49e1efb2c6e2\": pasta failed with exit code 1:\n" +
+	"Listen failed for HOST TCP port 127.0.0.1/20000: Address already in use\n" +
+	"Couldn't listen on requested ports"
+
+func TestStartSaysInPlainWordsThatAPortIsTaken(t *testing.T) {
+	test := newTestApp(t)
+	test.saveOpenDefaults(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	test.podman.Respond([]string{"ps"}, containerList("aibox-webshop", "exited", 20000, 3), nil)
+	test.podman.Respond([]string{"start"}, "", &podman.CommandError{ExitCode: 125, Message: podmansWordsForATakenPort})
+	// Another program on the host has taken the first port of the box.
+	test.CanBind = func(port int) bool { return port != 20000 }
+
+	err := test.run("start", "webshop")
+
+	if err == nil {
+		t.Fatal("expected the start to fail")
+	}
+	for _, want := range []string{
+		"port 20000 of this box is used by another program on your host computer",
+		"`aibox rebuild webshop`, which gives the box new ports",
+		"Address already in use", // podman's own words stay, for a bug report
+	} {
+		assertContains(t, err.Error(), want)
+	}
+}
+
+func TestStartThatFailsForAnotherReasonDoesNotBlameThePorts(t *testing.T) {
+	test := newTestApp(t)
+	test.saveOpenDefaults(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	test.podman.Respond([]string{"ps"}, containerList("aibox-webshop", "exited", 20000, 3), nil)
+	test.podman.Respond([]string{"start"}, "", &podman.CommandError{ExitCode: 125, Message: "Error: something else"})
+
+	err := test.run("start", "webshop")
+
+	if err == nil || strings.Contains(err.Error(), "another program") {
+		t.Errorf("every port is free, but the error blames a port: %v", err)
+	}
+}
+
+func TestRebuildGivesAStoppedBoxNewPortsWhenAnotherProgramTookOne(t *testing.T) {
+	for state, wantFirstPort := range map[string]int{
+		"exited":  20002, // the first block after the taken port
+		"running": 20000, // the box holds its ports itself; they only look taken
+	} {
+		test := newTestApp(t)
+		test.saveOpenDefaults(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		built, _ := test.Store.LoadBox("webshop")
+		test.podman.Respond([]string{"ps"}, containerBuiltWith(built, state), nil)
+		test.CanBind = func(port int) bool { return port != 20001 }
+		test.output.Reset()
+
+		test.mustRun(t, "rebuild", "webshop", "--yes")
+
+		rebuilt, _ := test.Store.LoadBox("webshop")
+		if rebuilt.FirstPort != wantFirstPort {
+			t.Errorf("box %s: the saved first port is %d, want %d", state, rebuilt.FirstPort, wantFirstPort)
+		}
+		wantPublish := fmt.Sprintf("--publish=127.0.0.1:%d-%d:", wantFirstPort, wantFirstPort+2)
+		assertContains(t, test.lastCall(t, "create").String(), wantPublish)
+		if said := strings.Contains(test.output.String(), "got new forwarded ports: 20002-20004"); said != (state == "exited") {
+			t.Errorf("box %s: told about new ports = %v:\n%s", state, said, test.output)
+		}
+	}
+}
+
 func TestRebuildSaysWhatIsKeptAndWhatIsLostBeforeItBuilds(t *testing.T) {
 	// For a stopped box as well: nothing is asked, but the user is told while
 	// there is still time to press ctrl+c.

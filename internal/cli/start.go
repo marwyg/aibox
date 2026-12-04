@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -121,6 +123,15 @@ func (app *App) shareXAuthority(savedBox box.Box) {
 // not there. This happens after starting aibox outside the desktop session, for
 // example over SSH.
 func (app *App) hintForFailedStart(savedBox box.Box) string {
+	// Podman's own message for this case is three lines about "pasta" and
+	// "Listen failed for HOST TCP port". The box is not running, so a port of
+	// its own that cannot be used is held by something else.
+	if busy := app.portsHeldByOtherPrograms(savedBox); len(busy) > 0 {
+		return fmt.Sprintf("\n\nIn plain words: %s of this box is used by another program on your host computer, "+
+			"so the box cannot start. Stop that program and start the box again, or run `aibox rebuild %s`, "+
+			"which gives the box new ports.", describeBusyPorts(busy), savedBox.Name)
+	}
+
 	waylandIsMissing := savedBox.Display.UsesWayland() && !app.Host.HasWayland()
 	x11IsMissing := savedBox.Display.UsesX11() && !app.Host.HasX11()
 	if !waylandIsMissing && !x11IsMissing {
@@ -129,4 +140,28 @@ func (app *App) hintForFailedStart(savedBox box.Box) string {
 	return fmt.Sprintf("\n\nThis box shows its windows on your desktop, but aibox found no desktop session here. "+
 		"Start the box from a terminal on your desktop. To use the box without a desktop, "+
 		"run `aibox rebuild %s` here; it is then created without access to the display.", savedBox.Name)
+}
+
+// portsHeldByOtherPrograms returns the forwarded ports of a box that cannot be
+// used right now. It is only meaningful for a box that is not running: a running
+// box holds its ports itself.
+func (app *App) portsHeldByOtherPrograms(savedBox box.Box) []int {
+	var busy []int
+	for _, port := range savedBox.ForwardedPorts() {
+		if !app.CanBind(port) {
+			busy = append(busy, port)
+		}
+	}
+	return busy
+}
+
+func describeBusyPorts(busy []int) string {
+	if len(busy) == 1 {
+		return fmt.Sprintf("port %d", busy[0])
+	}
+	numbers := make([]string, len(busy))
+	for index, port := range busy {
+		numbers[index] = strconv.Itoa(port)
+	}
+	return "ports " + strings.Join(numbers[:len(numbers)-1], ", ") + " and " + numbers[len(numbers)-1]
 }

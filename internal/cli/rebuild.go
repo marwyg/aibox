@@ -55,11 +55,11 @@ func (app *App) rebuild(name string, skipConfirmation bool) error {
 	// Building replaces the container, and with it everything that runs in the
 	// box: a shell, a server, an AI agent in the middle of its work. Like delete,
 	// rebuild therefore asks before it does that to a running box.
+	state, err := app.Podman.ContainerState(savedBox.ContainerName())
+	if err != nil {
+		return err
+	}
 	if !skipConfirmation {
-		state, err := app.Podman.ContainerState(savedBox.ContainerName())
-		if err != nil {
-			return err
-		}
 		if state == podman.ContainerRunning {
 			confirmed, err := app.confirm(fmt.Sprintf(
 				"Box %q is running; it will be stopped, and every program in it ends. Rebuild it?", name))
@@ -73,7 +73,7 @@ func (app *App) rebuild(name string, skipConfirmation bool) error {
 		}
 	}
 
-	if app.needsNewPorts(savedBox) {
+	if app.needsNewPorts(savedBox, state) {
 		savedBox, err = app.pickPorts(savedBox, nil)
 		if err != nil {
 			return err
@@ -140,9 +140,15 @@ func howItIsTheSamePlace(writtenFolder string) string {
 
 // needsNewPorts reports whether the saved ports of a box cannot be used as they
 // are. That happens when box.toml was changed by hand: the box wants ports but has
-// none picked, or its ports overlap with those of another box.
-func (app *App) needsNewPorts(savedBox box.Box) bool {
+// none picked, or its ports overlap with those of another box. It also happens
+// when another program on the host has taken one of the ports since: the box
+// then cannot start, and building it again is the way to give it ports that work.
+func (app *App) needsNewPorts(savedBox box.Box, state podman.ContainerState) bool {
 	if savedBox.PortCount > 0 && savedBox.FirstPort == 0 {
+		return true
+	}
+	// A running box holds its ports itself, so they only look taken.
+	if state != podman.ContainerRunning && len(app.portsHeldByOtherPrograms(savedBox)) > 0 {
 		return true
 	}
 	portsOfOthers := app.portsOfOtherBoxes(savedBox.Name)
