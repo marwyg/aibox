@@ -29,8 +29,9 @@ func (app *App) rebuild(name string) error {
 	if err != nil {
 		return err
 	}
-	if err := box.Validate(savedBox, app.Host); err != nil {
-		return fmt.Errorf("the saved settings of box %q cannot be used; correct them with `aibox edit %s`:\n%w", name, name, err)
+	savedBox, err = app.withRealSharedFolder(savedBox)
+	if err != nil {
+		return err
 	}
 	if err := box.SharedFolderConflict(savedBox, app.loadBoxes()); err != nil {
 		return err
@@ -54,6 +55,37 @@ func (app *App) rebuild(name string) error {
 	app.sayWrapped("\nBox %q was rebuilt. It is stopped now; `aibox enter %s` starts it.", name, name)
 	app.sayWhatTheBoxCanReach(savedBox)
 	return nil
+}
+
+// withRealSharedFolder checks the saved settings of a box, with its shared folder
+// at its real location.
+//
+// box.toml can be changed by hand, and the folder written there may lead through
+// a symbolic link, also one that a program in the box created inside its shared
+// folder. Podman follows links, so the checks have to look at the place the link
+// leads to, as they do when a box is created. The real location is saved, so that
+// every later command means the same folder.
+func (app *App) withRealSharedFolder(savedBox box.Box) (box.Box, error) {
+	writtenFolder := savedBox.SharedFolder
+	// Only the folder is resolved: a box keeps the user it was created with.
+	savedBox.SharedFolder = box.Resolve(savedBox, app.Host).SharedFolder
+
+	if err := box.Validate(savedBox, app.Host); err != nil {
+		if savedBox.SharedFolder != writtenFolder {
+			err = fmt.Errorf("%w\n(its settings say %q, which is the same place)", err, writtenFolder)
+		}
+		return box.Box{}, fmt.Errorf("the saved settings of box %q cannot be used; correct them with `aibox edit %s`:\n%w",
+			savedBox.Name, savedBox.Name, err)
+	}
+	if savedBox.SharedFolder == writtenFolder {
+		return savedBox, nil
+	}
+	if err := app.saveBox(savedBox); err != nil {
+		return box.Box{}, err
+	}
+	app.sayWrapped("The shared folder of box %q is %s; its settings said %s, which is the same place.",
+		savedBox.Name, savedBox.SharedFolder, writtenFolder)
+	return savedBox, nil
 }
 
 // needsNewPorts reports whether the saved ports of a box cannot be used as they

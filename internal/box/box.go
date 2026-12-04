@@ -217,6 +217,23 @@ func Resolve(draft Box, hostFacts host.Host) Box {
 	return resolvedBox
 }
 
+// SharedFolderOnDisk returns the path that deleting the shared folder of a saved
+// box would remove: the real location of the folder that contains it, and its own
+// name in there.
+//
+// Only the path up to the shared folder is resolved. A link in that part would
+// make the checks in Validate look at another place than the one that is deleted.
+// When the shared folder itself is a link, it is kept as it is written: deleting
+// it removes the link and never touches the folder behind it.
+func SharedFolderOnDisk(savedBox Box, hostFacts host.Host) string {
+	folder := resolveSharedFolder(savedBox.SharedFolder, savedBox.Name, hostFacts.HomeDirectory)
+	if !filepath.IsAbs(folder) {
+		return folder
+	}
+	folder = filepath.Clean(folder)
+	return filepath.Join(host.RealLocation(filepath.Dir(folder)), filepath.Base(folder))
+}
+
 func resolveSharedFolder(folder, boxName, homeDirectory string) string {
 	folder = strings.ReplaceAll(folder, NamePlaceholder, boxName)
 	if folder == "~" {

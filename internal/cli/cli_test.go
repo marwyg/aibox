@@ -905,6 +905,94 @@ func TestRebuildRefusesSavedSettingsThatDoNotPassTheChecks(t *testing.T) {
 	}
 }
 
+func TestRebuildDoesNotShareAPrivateFolderThroughALink(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	created, _ := test.Store.LoadBox("webshop")
+	// A program in the box creates a link in its shared folder that points at the
+	// user's keys. Then box.toml is changed by hand to share "only that subfolder".
+	keys := filepath.Join(test.Host.HomeDirectory, ".ssh")
+	if err := os.MkdirAll(keys, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(created.SharedFolder, "keys")
+	if err := os.Symlink(keys, link); err != nil {
+		t.Fatal(err)
+	}
+	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) { savedBox.SharedFolder = link })
+	callsBefore := len(test.podman.Calls)
+
+	err := test.run("rebuild", "webshop")
+
+	if err == nil || !strings.Contains(err.Error(), "hidden folder") || !strings.Contains(err.Error(), link) {
+		t.Errorf("expected a refusal that names the hidden folder and the path in the settings, got: %v", err)
+	}
+	if len(test.podman.Calls) != callsBefore {
+		t.Errorf("podman was called although the folder leads to private files: %v", test.podman.Calls[callsBefore:])
+	}
+}
+
+func TestRebuildSharesAndSavesTheRealLocationOfALinkedFolder(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	project := filepath.Join(test.Host.HomeDirectory, "projects", "shop")
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(test.Host.HomeDirectory, "current")
+	if err := os.Symlink(project, link); err != nil {
+		t.Fatal(err)
+	}
+	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) { savedBox.SharedFolder = link })
+
+	test.mustRun(t, "rebuild", "webshop")
+
+	assertContains(t, test.lastCall(t, "create").String(), "--volume="+project+":")
+	saved, _ := test.Store.LoadBox("webshop")
+	if saved.SharedFolder != project {
+		t.Errorf("the saved shared folder is %q, want the real location %q", saved.SharedFolder, project)
+	}
+}
+
+func TestRebuildAcceptsAHomeFolderWrittenWithATilde(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	// `aibox edit` without a terminal sends users to box.toml, where ~ is natural.
+	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) { savedBox.SharedFolder = "~/aibox/new" })
+
+	test.mustRun(t, "rebuild", "webshop")
+
+	want := filepath.Join(test.Host.HomeDirectory, "aibox", "new")
+	assertContains(t, test.lastCall(t, "create").String(), "--volume="+want+":")
+}
+
+func TestDeleteDoesNotRemoveAPrivateFolderThroughALink(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	home := test.Host.HomeDirectory
+	// ~/aibox/settings is a link to ~/.config, and box.toml was changed by hand to
+	// a folder below that link.
+	important := filepath.Join(home, ".config", "important")
+	if err := os.MkdirAll(important, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(home, ".config"), filepath.Join(home, "aibox", "settings")); err != nil {
+		t.Fatal(err)
+	}
+	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) {
+		savedBox.SharedFolder = filepath.Join(home, "aibox", "settings", "important")
+	})
+
+	err := test.run("delete", "webshop", "--yes", "--delete-shared-folder")
+
+	if err == nil || !strings.Contains(err.Error(), "was not deleted") || !strings.Contains(err.Error(), important) {
+		t.Errorf("expected a refusal that names the real folder, got: %v", err)
+	}
+	if _, statErr := os.Stat(important); statErr != nil {
+		t.Errorf("the folder behind the link was deleted: %v", statErr)
+	}
+}
+
 func TestRebuildOutsideTheDesktopSessionLeavesTheDisplayOut(t *testing.T) {
 	test := newTestApp(t)
 	test.mustRun(t, "create", "webshop", "--yes") // created on the desktop, shares the Wayland socket

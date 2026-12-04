@@ -43,6 +43,9 @@ func (app *App) delete(name string, options deleteOptions) error {
 	if err != nil {
 		return app.deleteDamagedBox(name, options, err)
 	}
+	// From here on the shared folder is named by where it really is, so that the
+	// question, the checks and the deletion all mean the same place.
+	savedBox.SharedFolder = box.SharedFolderOnDisk(savedBox, app.Host)
 
 	if !options.skipConfirmation {
 		state, err := app.Podman.ContainerState(savedBox.ContainerName())
@@ -139,6 +142,7 @@ func (app *App) deleteSharedFolder(deletedBox box.Box) error {
 
 	// box.toml can be edited by hand. Checking the folder again makes sure that a
 	// wrong path in that file can never delete a home directory or a system folder.
+	// The path was resolved in delete, so a link on the way cannot hide such a folder.
 	if err := box.Validate(deletedBox, app.Host); err != nil {
 		return fmt.Errorf("the shared folder %q was not deleted, because the saved settings of the box "+
 			"do not pass aibox's checks; delete the folder yourself if you no longer need it:\n%w", sharedFolder, err)
