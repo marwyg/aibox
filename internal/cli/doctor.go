@@ -59,10 +59,7 @@ func (app *App) doctor() error {
 			// The check does not apply to this computer.
 			continue
 		}
-		app.say("%-8s %s", reportLine.level, reportLine.summary)
-		if reportLine.advice != "" {
-			app.say("%s", indent(reportLine.advice))
-		}
+		app.say("%s", reportText(string(reportLine.level), reportLine.summary, reportLine.advice, app.outputWidth()))
 		if reportLine.level == levelProblem {
 			hasProblem = true
 		}
@@ -183,8 +180,41 @@ func (app *App) checkDefaults() finding {
 	return finding{level: levelGood, summary: "Defaults: saved in " + app.Store.DefaultsPath() + "."}
 }
 
-// indent puts every line of a text under the summary column of the report.
-func indent(text string) string {
+// reportText lays out one finding: the level in a column of its own, the summary
+// and the advice wrapped to the output width behind it. Without wrapping, the
+// terminal would break lines in the middle of a word or of a command. Lines of
+// the advice that start with a space, such as commands to copy, stay as they are;
+// the other lines are joined into paragraphs and wrapped anew.
+func reportText(level, summary, advice string, width int) string {
 	const margin = "         "
-	return margin + strings.ReplaceAll(strings.TrimRight(text, "\n"), "\n", "\n"+margin)
+	textWidth := max(width-len(margin), 20)
+	lines := wrapWords(summary, textWidth)
+	lines[0] = fmt.Sprintf("%-8s %s", level, lines[0])
+	for index := 1; index < len(lines); index++ {
+		lines[index] = margin + lines[index]
+	}
+	var paragraph []string
+	flush := func() {
+		if len(paragraph) > 0 {
+			for _, line := range wrapWords(strings.Join(paragraph, " "), textWidth) {
+				lines = append(lines, margin+line)
+			}
+			paragraph = nil
+		}
+	}
+	for _, line := range strings.Split(strings.TrimRight(advice, "\n"), "\n") {
+		switch {
+		case advice == "":
+		case line == "":
+			flush()
+			lines = append(lines, "")
+		case strings.HasPrefix(line, " "):
+			flush()
+			lines = append(lines, margin+line)
+		default:
+			paragraph = append(paragraph, line)
+		}
+	}
+	flush()
+	return strings.Join(lines, "\n")
 }

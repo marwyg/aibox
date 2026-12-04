@@ -1680,8 +1680,11 @@ func TestDoctorMarksWhatAiboxWasNeverTriedWith(t *testing.T) {
 		test.mustRun(t, "doctor")
 
 		report := test.output.String()
+		// The report is wrapped, so compare with every run of spaces and line
+		// breaks counted as one space.
+		flat := func(text string) string { return strings.Join(strings.Fields(text), " ") }
 		for _, want := range check.wanted {
-			if !strings.Contains(report, want) {
+			if !strings.Contains(flat(report), flat(want)) {
 				t.Errorf("%s: the report should contain %q:\n%s", check.name, want, report)
 			}
 		}
@@ -1691,6 +1694,26 @@ func TestDoctorMarksWhatAiboxWasNeverTriedWith(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestDoctorWrapsItsReportAndKeepsCommandsWhole(t *testing.T) {
+	test := newTestApp(t)
+	test.podman.Respond([]string{"version"}, "5.8.9\n", nil)
+	test.Host.NvidiaDriverLoaded = true
+
+	test.mustRun(t, "doctor")
+
+	report := test.output.String()
+	for _, line := range strings.Split(report, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "sudo ") {
+			continue // a command to copy stays in one piece, however long
+		}
+		if width := len([]rune(line)); width > 80 {
+			t.Errorf("a line of the report is %d characters wide, more than the 80 of the output:\n%s", width, line)
+		}
+	}
+	assertContains(t, report, "             sudo dnf install nvidia-container-toolkit\n")
+	assertContains(t, report, "\n         `aibox setup`.")
 }
 
 func TestDoctorNamesTheDriverOfTheGraphicsCard(t *testing.T) {
