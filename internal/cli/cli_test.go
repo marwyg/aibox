@@ -843,8 +843,8 @@ func TestEditMayPickFromTheBoxesOwnPortsWhenTheirNumberChanges(t *testing.T) {
 	// The old container is only replaced after the new image was built, so a
 	// failed build leaves the box usable.
 	got := strings.Join(test.podmanCommands()[callsBefore:], " ")
-	if got != "ps image build rm create" {
-		t.Errorf("podman was called as %q, want \"ps image build rm create\"", got)
+	if got != "ps ps image build rm create" {
+		t.Errorf("podman was called as %q, want \"ps ps image build rm create\"", got)
 	}
 }
 
@@ -914,7 +914,8 @@ func TestEditThatIsNotAcceptedChangesNothing(t *testing.T) {
 			if !after.Systemd || after.SharedFolder != before.SharedFolder {
 				t.Errorf("the saved settings were changed: %+v", after)
 			}
-			if len(test.podman.Calls) != callsBefore {
+			// Looking at the state of the box, for the menu, changes nothing.
+			if test.podmanChangedSomethingSince(callsBefore) {
 				t.Errorf("podman was called although nothing was accepted: %v", test.podman.Calls[callsBefore:])
 			}
 		})
@@ -985,8 +986,9 @@ func TestAFailedBuildLeavesTheOldContainerInPlace(t *testing.T) {
 			// No "rm": the user can go on working in the old container until a
 			// new image exists.
 			got := strings.Join(test.podmanCommands()[callsBefore:], " ")
-			if got != "image build" {
-				t.Errorf("podman was called as %q, want only \"image build\"", got)
+			// "ps" asks whether the box runs, before the build.
+			if got != "ps image build" {
+				t.Errorf("podman was called as %q, want only \"ps image build\"", got)
 			}
 			saved, _ := test.Store.LoadBox("webshop")
 			if saved.Systemd != testCase.wantSystemd {
@@ -1005,8 +1007,68 @@ func TestRebuildRepeatsEveryBuildStepAndReplacesTheContainer(t *testing.T) {
 
 	assertContains(t, test.lastCall(t, "build").String(), "--no-cache")
 	got := strings.Join(test.podmanCommands()[callsBefore:], " ")
-	if got != "image build rm create" {
-		t.Errorf("podman was called as %q, want \"image build rm create\"", got)
+	if got != "ps image build rm create" {
+		t.Errorf("podman was called as %q, want \"ps image build rm create\"", got)
+	}
+}
+
+func TestRebuildAsksBeforeItStopsARunningBox(t *testing.T) {
+	for _, check := range []struct {
+		name        string
+		state       string
+		answer      string
+		arguments   []string
+		wantAsked   bool
+		wantRebuilt bool
+	}{
+		{"a running box, answer no", "running", "n\n", []string{"rebuild", "webshop"}, true, false},
+		{"a running box, just Enter", "running", "\n", []string{"rebuild", "webshop"}, true, false},
+		{"a running box, answer yes", "running", "y\n", []string{"rebuild", "webshop"}, true, true},
+		{"a running box with --yes", "running", "", []string{"rebuild", "webshop", "--yes"}, false, true},
+		{"a stopped box", "exited", "", []string{"rebuild", "webshop"}, false, true},
+	} {
+		test := newTestApp(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		built, _ := test.Store.LoadBox("webshop")
+		test.podman.Respond([]string{"ps"}, containerBuiltWith(built, check.state), nil)
+		test.Input = strings.NewReader(check.answer)
+		test.output.Reset()
+		callsBefore := len(test.podman.Calls)
+
+		test.mustRun(t, check.arguments...)
+
+		output := strings.Join(strings.Fields(test.output.String()), " ")
+		question := `Box "webshop" is running; it will be stopped, and every program in it ends. Rebuild it? [y/N]`
+		if asked := strings.Contains(output, question); asked != check.wantAsked {
+			t.Errorf("%s: asked = %v, want %v. Output:\n%s", check.name, asked, check.wantAsked, test.output)
+		}
+		if rebuilt := test.podmanChangedSomethingSince(callsBefore); rebuilt != check.wantRebuilt {
+			t.Errorf("%s: rebuilt = %v, want %v. Podman calls: %v", check.name, rebuilt, check.wantRebuilt, test.podmanCommands()[callsBefore:])
+		}
+		if !check.wantRebuilt {
+			assertContains(t, output, "Nothing was changed.")
+		}
+	}
+}
+
+func TestEditTellsTheMenuWhetherTheBoxIsRunning(t *testing.T) {
+	for state, wantRunning := range map[string]bool{"running": true, "exited": false} {
+		test := newTestApp(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		built, _ := test.Store.LoadBox("webshop")
+		test.podman.Respond([]string{"ps"}, containerBuiltWith(built, state), nil)
+		var seen wizard.Options
+		test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
+			seen = options
+			return options.Draft, false, nil
+		}
+
+		test.mustRun(t, "edit", "webshop")
+
+		// The menu warns on its confirm action that a running box is stopped.
+		if seen.BoxIsRunning != wantRunning {
+			t.Errorf("box %s: the menu was told BoxIsRunning = %v, want %v", state, seen.BoxIsRunning, wantRunning)
+		}
 	}
 }
 
@@ -1799,8 +1861,8 @@ func TestEditOfABoxWithoutPortsKeepsTheOldContainerWhenTheBuildFails(t *testing.
 	}
 
 	got := strings.Join(test.podmanCommands()[callsBefore:], " ")
-	if got != "image build" {
-		t.Errorf("podman was called as %q, want only \"image build\": the old container must stay until a new image exists", got)
+	if got != "ps image build" {
+		t.Errorf("podman was called as %q, want only \"ps image build\": the old container must stay until a new image exists", got)
 	}
 }
 

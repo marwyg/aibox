@@ -7,28 +7,34 @@ import (
 	"github.com/spf13/cobra"
 
 	"aibox/internal/box"
+	"aibox/internal/podman"
 )
 
 func newRebuildCommand(app *App) *cobra.Command {
-	return &cobra.Command{
+	var skipConfirmation bool
+	command := &cobra.Command{
 		Use:   "rebuild [name]",
 		Short: "Build a box again from its settings",
 		Long: "Build a box again from its settings, with the current versions of all packages. The home\n" +
 			"directory and shared folder are kept, packages that were installed by hand inside the box\n" +
-			"are lost.",
+			"are lost. A running box is stopped, which ends every program in it; aibox asks first.",
 		Args:              atMostOneBoxName,
 		ValidArgsFunction: app.completeBoxNames,
 		RunE: app.withBoxName("Which box do you want to rebuild?", func(name string) error {
-			return app.rebuild(name)
+			return app.rebuild(name, skipConfirmation)
 		}),
 	}
+	command.Flags().BoolVarP(&skipConfirmation, "yes", "y", false,
+		"rebuild a running box without asking")
+	return command
 }
 
-func (app *App) rebuild(name string) error {
+func (app *App) rebuild(name string, skipConfirmation bool) error {
 	savedBox, err := app.Store.LoadBox(name)
 	if err != nil {
 		return err
 	}
+
 	// Rebuilding is what a user does after changing box.toml by hand.
 	app.noteUnknownSettings(app.Store.BoxSettingsPath(name), fmt.Sprintf("box %q", name))
 	savedBox, err = app.withRealSharedFolder(savedBox)
@@ -37,6 +43,27 @@ func (app *App) rebuild(name string) error {
 	}
 	if err := box.SharedFolderConflict(savedBox, app.loadBoxes()); err != nil {
 		return err
+	}
+
+	// Building replaces the container, and with it everything that runs in the
+	// box: a shell, a server, an AI agent in the middle of its work. Like delete,
+	// rebuild therefore asks before it does that to a running box.
+	if !skipConfirmation {
+		state, err := app.Podman.ContainerState(savedBox.ContainerName())
+		if err != nil {
+			return err
+		}
+		if state == podman.ContainerRunning {
+			confirmed, err := app.confirm(fmt.Sprintf(
+				"Box %q is running; it will be stopped, and every program in it ends. Rebuild it?", name))
+			if err != nil {
+				return err
+			}
+			if !confirmed {
+				app.say("Nothing was changed.")
+				return nil
+			}
+		}
 	}
 
 	if app.needsNewPorts(savedBox) {

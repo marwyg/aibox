@@ -76,6 +76,10 @@ type Options struct {
 	OtherBoxes []box.Box
 	// Agents are the AI agents the user can choose from.
 	Agents agents.Catalog
+	// BoxIsRunning says, in ModeEdit, that the box runs right now. Confirming
+	// replaces its container, which ends every program in it, so the confirm
+	// action says so.
+	BoxIsRunning bool
 }
 
 // ErrNoTerminal says that the menu cannot be shown because aibox does not run in

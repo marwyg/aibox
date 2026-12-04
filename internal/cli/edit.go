@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"aibox/internal/box"
+	"aibox/internal/podman"
 	"aibox/internal/wizard"
 )
 
@@ -16,7 +17,8 @@ func newEditCommand(app *App) *cobra.Command {
 		Use:   "edit [name]",
 		Short: "Change the settings of a box and rebuild it",
 		Long: "Change the settings of a box in the menu. The box is then rebuilt: its home directory\n" +
-			"and shared folder are kept, packages that were installed by hand inside the box are lost.",
+			"and shared folder are kept, packages that were installed by hand inside the box are lost.\n" +
+			"A running box is stopped by this, which ends every program in it; the menu says so.",
 		Args:              atMostOneBoxName,
 		ValidArgsFunction: app.completeBoxNames,
 		RunE: app.withBoxName("Which box do you want to change?", func(name string) error {
@@ -33,8 +35,16 @@ func (app *App) edit(name string) error {
 	// Saving the changed box writes the file anew, without what aibox ignored.
 	app.noteUnknownSettings(app.Store.BoxSettingsPath(name), fmt.Sprintf("box %q", name))
 
+	// Building replaces the container. For a running box the menu says so where
+	// the user confirms, before anything is lost.
+	state, err := app.Podman.ContainerState(savedBox.ContainerName())
+	if err != nil {
+		return err
+	}
+
 	changedDraft, confirmed, err := app.showMenu(wizard.Options{
-		Mode: wizard.ModeEdit,
+		Mode:         wizard.ModeEdit,
+		BoxIsRunning: state == podman.ContainerRunning,
 		// The menu works on drafts (see package box). A saved box is a draft in
 		// which nothing is unfinished, so it can be passed as it is. What comes
 		// back is a draft again: the user may have typed "~" into the shared folder.

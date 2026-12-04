@@ -122,5 +122,13 @@ func (menu model) actionPanel(row int, width int) string {
 	if len(problems) > 0 {
 		return renderProblems("Please change these settings first:", problems, width)
 	}
-	return wrap(texts.confirmDescription, width)
+	description := texts.confirmDescription
+	if menu.options.Mode == ModeEdit && menu.options.BoxIsRunning {
+		// First, because it is what the user loses at once.
+		description = RunningBoxWarning + " " + description
+	}
+	return wrap(description, width)
 }
+
+// RunningBoxWarning is what the user is told before a running box is built again.
+const RunningBoxWarning = "The box is running: it will be stopped, and every program in it ends."

@@ -428,9 +428,13 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	fedoraDesktop := createOptions()
 	fedoraDesktop.Host.SELinuxEnforcing = true
 
+	// The confirm action of a running box has the longest text of all.
+	runningBox := editOptions()
+	runningBox.BoxIsRunning = true
+
 	for name, options := range map[string]Options{
 		"create": createOptions(), "create with SELinux": fedoraDesktop,
-		"edit": editOptions(), "setup": setupOptions(),
+		"edit": editOptions(), "edit of a running box": runningBox, "setup": setupOptions(),
 	} {
 		everyScreen(t, options, 80, 24, func(screenName string, session *testSession) {
 			if height := len(session.lines()); height > 24 {
@@ -452,6 +456,33 @@ func TestTheConfirmActionSaysThatEveryBoxHasNetworkAccess(t *testing.T) {
 		for _, want := range []string{"reach the internet and your local network", "aibox cannot restrict that yet"} {
 			if !strings.Contains(screen, want) {
 				t.Errorf("%s: the confirm action should say %q, but the screen shows:\n%s", name, want, strings.Join(session.lines(), "\n"))
+			}
+		}
+	}
+}
+
+func TestSaveAndRebuildWarnsThatARunningBoxIsStopped(t *testing.T) {
+	running := editOptions()
+	running.BoxIsRunning = true
+	session := start(t, running)
+	session.goToConfirm()
+	screen := strings.Join(strings.Fields(strings.Join(session.lines(), " ")), " ")
+	if !strings.Contains(screen, "The box is running: it will be stopped, and every program in it ends.") {
+		t.Errorf("the confirm action does not warn about the running box:\n%s", strings.Join(session.lines(), "\n"))
+	}
+	// This is the longest text of any confirm action; it must still fit.
+	if height := len(session.lines()); height > 24 {
+		t.Errorf("the screen is %d lines high", height)
+	}
+	session.expectNoText("This window is too small")
+
+	// A stopped box loses nothing, and creating a box stops nothing.
+	for name, options := range map[string]Options{"a stopped box": editOptions(), "create": createOptions()} {
+		session := start(t, options)
+		session.goToConfirm()
+		for _, line := range session.lines() {
+			if strings.Contains(line, "The box is running") {
+				t.Errorf("%s: the confirm action speaks of a running box:\n%s", name, strings.Join(session.lines(), "\n"))
 			}
 		}
 	}
