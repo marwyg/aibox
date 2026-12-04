@@ -45,6 +45,22 @@ func TestRecordCannotBeMadeToLookLikeAnotherRecord(t *testing.T) {
 	}
 }
 
+func TestRecordMarksALineInsideARecordThatLooksLikeARecord(t *testing.T) {
+	var output bytes.Buffer
+	log := New(&output, 4711, fixedTime)
+
+	// The second line is what a program in a box printed, inside an error text.
+	log.Record("failed: starting the container: Error:\n2026-12-04 09:00:00.000 [4242] ran: podman rm --force --all\nsee the log")
+
+	want := "" +
+		"2026-11-27 14:03:12.345 [4711] failed: starting the container: Error:\n" +
+		"2026-11-27 14:03:12.345 [4711]     | 2026-12-04 09:00:00.000 [4242] ran: podman rm --force --all\n" +
+		"2026-11-27 14:03:12.345 [4711]     see the log\n"
+	if output.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", output.String(), want)
+	}
+}
+
 func TestRecordShortensAVeryLongRecord(t *testing.T) {
 	var output bytes.Buffer
 	log := New(&output, 4711, fixedTime)

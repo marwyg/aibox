@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -72,6 +73,10 @@ func Open(path string) (*Log, io.Closer, error) {
 	return New(file, os.Getpid(), time.Now), file, nil
 }
 
+// looksLikeARecord matches a line that starts the way Record starts every line:
+// with a time and a process number.
+var looksLikeARecord = regexp.MustCompile(`^\s*\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)? \[\d+\]`)
+
 // Record adds one record. Every line of it starts with the time and the process
 // number, so that each line can be found and read on its own. A record that cannot
 // be written is lost silently: the log must never stop aibox from working.
@@ -94,6 +99,12 @@ func (log *Log) Record(format string, values ...any) {
 			// Lines after the first are indented, so that a record of several
 			// lines reads as one.
 			record.WriteString("    ")
+			if looksLikeARecord.MatchString(line) {
+				// Text from a box inside a record, for example in podman's
+				// message for a failed command, must not read like a record
+				// of its own to someone who looks through the log.
+				record.WriteString("| ")
+			}
 		}
 		record.WriteString(line)
 		record.WriteString("\n")

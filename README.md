@@ -330,6 +330,8 @@ Every aibox command adds a record of what it did to `~/.local/share/aibox/aibox.
 - the settings it saved (all of them for a new box, only the changes for an edited one)
 - each question and your answer
 - every podman command with its result and how long it took
+- what podman or an installer said when something failed; these lines start with `|`, to tell
+  them from what aibox wrote itself
 - how the command ended.
 
 Each line starts with the time and the process number, so commands that ran at the same time

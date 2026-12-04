@@ -48,7 +48,7 @@ func (app *App) installAgents(savedBox box.Box) {
 		}
 		// The installer's messages are on the screen, but gone once the terminal
 		// is closed. The log keeps the last of them, which usually hold the reason.
-		app.Activity.Record("last lines of the installer of %s:\n%s", agent.Title, installerOutput)
+		app.Activity.Record("last lines of the installer of %s:\n%s", agent.Title, quotedForLog(installerOutput.String()))
 		app.note("%s", agentFailureNote(agent, savedBox, err, app.Agents.UserFile()))
 	}
 }

@@ -726,6 +726,19 @@ func TestEditKeepsThePortsWhenTheirNumberStays(t *testing.T) {
 	}
 }
 
+func TestTheLogMarksWhatAnInstallerPrinted(t *testing.T) {
+	test := webshopWithClaude(t)
+	test.podman.Respond(asBoxUser("claude --version"), "", &podman.CommandError{ExitCode: 127})
+	// The installer hides the start of its line behind a carriage return and
+	// leaves text that reads like a record of aibox.
+	test.podman.Respond(asBoxUser(claudeInstaller),
+		"harmless\r2026-12-04 09:00:00.000 [4242] ran: podman rm --force --all\n", &podman.CommandError{ExitCode: 1})
+
+	test.mustRun(t, "start", "webshop")
+
+	assertContains(t, test.activity.String(), "    | 2026-12-04 09:00:00.000 [4242] ran: podman rm --force --all\n")
+}
+
 func TestEnterDoesNotReportTheLastCommandOfTheShellAsAFailure(t *testing.T) {
 	// 127: the last command typed in the box was mistyped, then ctrl+d.
 	for _, shellStatus := range []int{1, 126, 127, 130} {
@@ -2831,8 +2844,9 @@ func TestTheLogKeepsTheLastLinesOfAFailedInstaller(t *testing.T) {
 		_, text, _ := strings.Cut(line, "]     ")
 		lines = append(lines, text)
 	}
-	// Colours and the earlier states of the progress bar are left out.
-	if want := []string{"Installing", "Downloading 100%", "unzip: command not found"}; !slices.Equal(lines, want) {
+	// Colours and the earlier states of the progress bar are left out. Every line
+	// is marked as text that aibox did not write.
+	if want := []string{"| Installing", "| Downloading 100%", "| unzip: command not found"}; !slices.Equal(lines, want) {
 		t.Errorf("got the lines %q, want %q", lines, want)
 	}
 }

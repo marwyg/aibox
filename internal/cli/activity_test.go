@@ -41,7 +41,9 @@ func TestTheActivityLogRecordsFailuresWithPodmansAnswer(t *testing.T) {
 		t.Fatal("expected the start to fail")
 	}
 	recorded := test.activity.String()
-	assertContains(t, recorded, "→ exit status 125: Error: pasta failed")
+	// Podman's own words are on a line of their own, marked as not written by aibox.
+	assertContains(t, recorded, "    → exit status 125, 0.00 s\n")
+	assertContains(t, recorded, "    | Error: pasta failed\n")
 	assertContains(t, recorded, "] failed: ")
 }
 

@@ -79,9 +79,6 @@ func resultForLog(invocation podman.Invocation) string {
 	switch {
 	case errors.As(invocation.Err, &commandError):
 		result = fmt.Sprintf("exit status %d", commandError.ExitCode)
-		if commandError.Message != "" {
-			result += ": " + commandError.Message
-		}
 	case invocation.Err != nil:
 		result = invocation.Err.Error()
 	}
@@ -89,7 +86,21 @@ func resultForLog(invocation podman.Invocation) string {
 	if invocation.InputSize > 0 {
 		result += fmt.Sprintf(", %d bytes given on its input (not recorded)", invocation.InputSize)
 	}
+	if commandError != nil && commandError.Message != "" {
+		result += "\n" + quotedForLog(commandError.Message)
+	}
 	return result
+}
+
+// quotedForLog marks every line of a text that aibox did not write, so that it
+// can be told from aibox's own records at a glance.
+//
+// What podman prints for a failed command, and what an installer prints, can come
+// from a program in a box. The log shows such text on lines of its own. Without a
+// mark, a box could print a line that reads like a record of aibox ("ran: podman
+// ..."), and someone who looks through the log would take it for one.
+func quotedForLog(text string) string {
+	return "| " + strings.ReplaceAll(text, "\n", "\n| ")
 }
 
 // describeHostForLog sums up what aibox found out about the computer. The key file
