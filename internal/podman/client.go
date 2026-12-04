@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,20 @@ func (client Client) Version() (string, error) {
 		return "", fmt.Errorf("asking podman for its version: %w", err)
 	}
 	return strings.TrimSpace(output), nil
+}
+
+// MinimumMajorVersion is the oldest major version of podman that aibox is made
+// for. The README promises it, and `aibox doctor` checks it. aibox has only ever
+// run on podman 5.8; older versions of podman 5 are expected to work.
+const MinimumMajorVersion = 5
+
+// IsTooOld reports whether a version as podman prints it, for example "4.9.3",
+// is older than aibox needs. A version that cannot be read is not called too
+// old: aibox does not turn a user away because of a number it does not understand.
+func IsTooOld(version string) bool {
+	majorText, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(version), "v"), ".")
+	major, err := strconv.Atoi(majorText)
+	return err == nil && major < MinimumMajorVersion
 }
 
 // BuildImage builds the image of a box from its Containerfile. contextDirectory is

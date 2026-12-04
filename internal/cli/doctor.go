@@ -2,12 +2,14 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"aibox/internal/container"
 	"aibox/internal/host"
+	"aibox/internal/podman"
 )
 
 func newDoctorCommand(app *App) *cobra.Command {
@@ -76,6 +78,12 @@ func (app *App) checkPodman() finding {
 	version, err := app.Podman.Version()
 	if err != nil {
 		return finding{levelProblem, "Podman: does not work for your user.", err.Error()}
+	}
+	if podman.IsTooOld(version) {
+		return finding{levelProblem,
+			fmt.Sprintf("Podman: version %s is too old. aibox needs podman %d or newer.", version, podman.MinimumMajorVersion),
+			"aibox has not been tried with older versions, and creating a box will probably fail.\n" +
+				"Update podman with the package manager of your distribution."}
 	}
 	return finding{level: levelGood, summary: "Podman: version " + version + " works for your user."}
 }

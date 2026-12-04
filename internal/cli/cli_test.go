@@ -1640,6 +1640,33 @@ func TestDoctorReportsABrokenPodmanAsAProblem(t *testing.T) {
 	assertContains(t, test.output.String(), "newuidmap: Operation not permitted")
 }
 
+func TestDoctorReportsAPodmanThatIsTooOldAsAProblem(t *testing.T) {
+	for version, wantProblem := range map[string]bool{
+		"3.4.4": true, "4.9.3": true, // Ubuntu 22.04 and 24.04
+		"5.0.0": false, "5.8.9": false, "6.0.0": false, "10.1.0": false,
+		"5.0.0-rc1": false, "something else": false, // not turned away for a number aibox cannot read
+	} {
+		test := newTestApp(t)
+		test.podman.Respond([]string{"version"}, version+"\n", nil)
+
+		err := test.run("doctor")
+
+		output := test.output.String()
+		if wantProblem {
+			if err == nil {
+				t.Errorf("podman %s: doctor should end with an error, so that scripts notice", version)
+			}
+			assertContains(t, output, "problem  Podman: version "+version+" is too old. aibox needs podman 5 or newer.")
+			assertContains(t, output, "Update podman")
+		} else {
+			if err != nil {
+				t.Errorf("podman %s: doctor failed: %v", version, err)
+			}
+			assertContains(t, output, "ok       Podman: version "+version+" works for your user.")
+		}
+	}
+}
+
 func TestDoctorExplainsTheNvidiaSetup(t *testing.T) {
 	test := newTestApp(t)
 	test.Host.NvidiaDriverLoaded = true

@@ -16,7 +16,8 @@ host-share
 ```
 
 Linux only. Fedora is the first supported distribution inside a box; the host can be any Linux
-with podman 5 or newer.
+with podman 5 or newer (aibox is tested with podman 5.8). `aibox doctor` tells you when your
+podman is too old.
 
 ## What you get
 
