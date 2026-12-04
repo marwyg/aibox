@@ -308,8 +308,10 @@ existing box gets that change the next time you run `aibox rebuild` for it.
    of `latest`; `podman images` lists what is there.
 
    If podman answers that an image is still in use, a build that was stopped with ctrl+c has
-   left something behind. `podman ps --all --external` shows it, and
-   `podman rm --force <container id>` removes it.
+   left something behind. `podman ps --all --external` shows it, `podman rm --force <container
+   id>` removes it, and then both commands above have to be run again: `podman rmi` and
+   `podman image prune`. Before that, `podman image prune` finds nothing to remove, because
+   the leftovers still use the images.
 
 Two things stay that aibox cannot take back by itself:
 
