@@ -30,6 +30,8 @@ func (app *App) setup() error {
 	}
 	if !found {
 		defaults = box.RecommendedDefaults(app.Host)
+	} else {
+		app.noteUnknownSettings(app.Store.DefaultsPath(), "your defaults")
 	}
 
 	_, confirmed, err := app.chooseAndSaveDefaults(defaults)

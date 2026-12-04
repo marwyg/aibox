@@ -187,6 +187,8 @@ func (app *App) loadOrChooseDefaults(skipWizard bool) (box.Box, error) {
 		return box.Box{}, err
 	}
 	if found {
+		// Every new box starts from this file, so a misspelled line in it matters.
+		app.noteUnknownSettings(app.Store.DefaultsPath(), "your defaults")
 		return defaults, nil
 	}
 

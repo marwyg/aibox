@@ -98,7 +98,9 @@ func TestAUserFileWithMistakesIsRefusedWithItsName(t *testing.T) {
 		"path leaving home":   "[claude-code]\npath = [\"../other\"]\n",
 		"path with a quote":   "[claude-code]\npath = [\"bin\\\"; rm -rf ~\"]\n",
 		"number for the text": "[claude-code]\ntitle = 3\n",
-		"package not usable":  "[claude-code]\npackages = { fedora = [\"curl; rm -rf ~\"] }\n",
+		// Without the refusal the built-in installer would run in place of the user's.
+		"misspelled field":   "[claude-code]\ninstal = \"true\"\n",
+		"package not usable": "[claude-code]\npackages = { fedora = [\"curl; rm -rf ~\"] }\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := writeUserFile(t, content)

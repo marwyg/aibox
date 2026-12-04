@@ -202,6 +202,25 @@ func TestDeleteBoxWithANameThatIsNotABoxNameDeletesNothing(t *testing.T) {
 	}
 }
 
+func TestUnknownSettingsNamesWhatAiboxIgnoresInASavedFile(t *testing.T) {
+	for name, check := range map[string]struct{ content, want string }{
+		"every setting is known": {"name = \"webshop\"\nport_count = 2\ndisplay = \"off\"\n", ""},
+		"a misspelled setting":   {"name = \"webshop\"\nportcount = 0\n", `"portcount"`},
+		"not TOML at all":        {"this is a letter\n", ""},
+	} {
+		path := filepath.Join(t.TempDir(), "box.toml")
+		if err := os.WriteFile(path, []byte(check.content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := UnknownSettings(path); got != check.want {
+			t.Errorf("%s: got %q, want %q", name, got, check.want)
+		}
+	}
+	if got := UnknownSettings(filepath.Join(t.TempDir(), "missing.toml")); got != "" {
+		t.Errorf("a missing file: got %q, want nothing", got)
+	}
+}
+
 func TestReadSettingsFileThatWasWrittenByHand(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -215,9 +234,16 @@ func TestReadSettingsFileThatWasWrittenByHand(t *testing.T) {
 			want:    Box{Distribution: "fedora", PortCount: 2},
 		},
 		{
-			name:    "ignores settings that aibox does not know",
-			content: "name = \"webshop\"\ncolour = \"blue\"\n\n[future]\nsetting = true\n",
-			want:    Box{Name: "webshop"},
+			// A misspelled setting must not be dropped without a word: with this
+			// file the box would get the default display, not "off".
+			name:        "refuses a misspelled setting and names it",
+			content:     "name = \"webshop\"\ndispaly = \"off\"\n",
+			wantMessage: `"dispaly"`,
+		},
+		{
+			name:        "refuses every name that aibox does not know",
+			content:     "portcount = 0\n\n[future]\nsetting = true\n",
+			wantMessage: `"portcount", "future", "future.setting"`,
 		},
 		{
 			name:        "refuses a number written as text",

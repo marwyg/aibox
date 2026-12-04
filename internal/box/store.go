@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -161,10 +162,42 @@ func (store Store) LoadBox(name string) (Box, error) {
 // as well (see the package comment): nothing in it has been resolved or checked.
 func ReadSettingsFile(path string, startingValues Box) (Box, error) {
 	draft := startingValues
-	if _, err := toml.DecodeFile(path, &draft); err != nil {
+	metadata, err := toml.DecodeFile(path, &draft)
+	if err != nil {
 		return Box{}, fmt.Errorf("reading box settings from %q: %w", path, err)
 	}
+	// A misspelled setting would otherwise be dropped without a word, and the box
+	// would get the default instead: with "dispaly = \"off\"" a box that opens
+	// windows. Nothing has been created yet, so stopping here costs nothing.
+	if unknown := quotedKeys(metadata.Undecoded()); unknown != "" {
+		return Box{}, fmt.Errorf("the settings file %q contains %s, which aibox does not know; "+
+			"check the spelling (the README lists every setting)", path, unknown)
+	}
 	return draft, nil
+}
+
+// UnknownSettings returns the names in a saved settings file (a box.toml or the
+// defaults) that are no settings of aibox, in quotes and separated by commas. It
+// returns "" when there are none or when the file cannot be read.
+//
+// Such a name is usually a misspelled setting in a file that was changed by hand.
+// Reading the file does not fail because of it: the file may also come from a
+// newer aibox, and an existing box must stay usable. The caller tells the user.
+func UnknownSettings(path string) string {
+	var settings Box
+	metadata, err := toml.DecodeFile(path, &settings)
+	if err != nil {
+		return ""
+	}
+	return quotedKeys(metadata.Undecoded())
+}
+
+func quotedKeys(keys []toml.Key) string {
+	quoted := make([]string, 0, len(keys))
+	for _, key := range keys {
+		quoted = append(quoted, strconv.Quote(key.String()))
+	}
+	return strings.Join(quoted, ", ")
 }
 
 // LoadAllBoxes reads every saved box, sorted by name. A box whose file cannot be

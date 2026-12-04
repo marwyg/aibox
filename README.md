@@ -100,9 +100,12 @@ display = "off"
 aibox create worker --yes --from no-desktop.toml
 ```
 
-The settings are `distribution`, `release`, `systemd`, `packages`, `user`, `display` (`"off"`,
-`"wayland"`, `"wayland+x11"` or `"x11"`), `gpu` and `port_count`. The shared folder and the ports
-are never taken from the file: every box gets its own. `packages` replaces the whole list of
+The settings are `distribution`, `release`, `systemd`, `packages`, `agents` (the names from
+`agents.toml`, for example `["claude-code"]`), `user`, `display` (`"off"`, `"wayland"`,
+`"wayland+x11"` or `"x11"`), `gpu` and `port_count`. A `name` in the file is used when you give
+none on the command line. A file with a setting that aibox does not know, such as a misspelled
+one, is refused, so that a typo never gives you a more open box than you asked for. The shared
+folder and the ports are never taken from the file: every box gets its own. `packages` replaces the whole list of
 your defaults, so a file that adds one package must list the others too; copying the list from
 your `defaults.toml` is the easiest way. The `box.toml` of an existing box (see below) is a
 complete example.

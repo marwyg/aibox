@@ -30,6 +30,8 @@ func (app *App) edit(name string) error {
 	if err != nil {
 		return err
 	}
+	// Saving the changed box writes the file anew, without what aibox ignored.
+	app.noteUnknownSettings(app.Store.BoxSettingsPath(name), fmt.Sprintf("box %q", name))
 
 	changedDraft, confirmed, err := app.showMenu(wizard.Options{
 		Mode: wizard.ModeEdit,

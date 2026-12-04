@@ -197,6 +197,16 @@ func (app *App) confirm(question string) (bool, error) {
 	return confirmed, nil
 }
 
+// noteUnknownSettings tells the user about names in a saved settings file that
+// aibox does not know, which it ignores. owner says whose settings they are, for
+// example `box "webshop"`.
+func (app *App) noteUnknownSettings(path, owner string) {
+	if unknown := box.UnknownSettings(path); unknown != "" {
+		app.note("the settings of %s in %s contain %s, which aibox does not know and ignores; "+
+			"check the spelling (the README lists every setting)", owner, path, unknown)
+	}
+}
+
 // loadBoxes returns every saved box. A box whose settings cannot be read is left
 // out and the user is told about it, so that one damaged file never stops the
 // commands for all other boxes from working.

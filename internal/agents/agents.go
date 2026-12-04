@@ -138,6 +138,14 @@ func parse(content string, base Catalog, userFile string) (Catalog, error) {
 		}
 	}
 
+	// What is left over is a name that no agent has, most likely a misspelled one.
+	// With "instal" instead of "install" the user's command would never be used,
+	// and the built-in one would run in its place without a word.
+	if unknown := metadata.Undecoded(); len(unknown) > 0 {
+		return base, fmt.Errorf("reading %s: it contains %q, which aibox does not know; check the spelling "+
+			"(the fields are title, description, website, install, check, path and packages)", source, unknown[0].String())
+	}
+
 	slices.SortFunc(agents, func(a, b Agent) int { return strings.Compare(a.Title, b.Title) })
 	return Catalog{agents: agents}, nil
 }

@@ -1414,6 +1414,61 @@ func TestDoctorExplainsTheNvidiaSetup(t *testing.T) {
 	assertContains(t, test.output.String(), "nvidia-ctk cdi generate")
 }
 
+func TestCreateRefusesASettingsFileWithAMisspelledSetting(t *testing.T) {
+	test := newTestApp(t)
+	settingsFile := filepath.Join(t.TempDir(), "no-desktop.toml")
+	// The user wants a box without windows and mistypes the setting.
+	if err := os.WriteFile(settingsFile, []byte("dispaly = \"off\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := test.run("create", "worker", "--yes", "--from", settingsFile)
+
+	if err == nil || !strings.Contains(err.Error(), `"dispaly"`) {
+		t.Errorf("expected an error that names the misspelled setting, got: %v", err)
+	}
+	if test.Store.BoxExists("worker") || len(test.podman.Calls) > 0 {
+		t.Errorf("the box was created with the default display although the file asked for something else")
+	}
+}
+
+func TestRebuildAndEditSayWhichSettingsOfABoxTheyIgnore(t *testing.T) {
+	for _, command := range []string{"rebuild", "edit"} {
+		test := newTestApp(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		path := test.Store.BoxSettingsPath("webshop")
+		content, _ := os.ReadFile(path)
+		if err := os.WriteFile(path, append(content, []byte("portcount = 0\n")...), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		test.output.Reset()
+
+		// The box stays usable: a note, not an error.
+		test.mustRun(t, command, "webshop")
+
+		output := strings.Join(strings.Fields(test.output.String()), " ")
+		assertContains(t, output, `Note: the settings of box "webshop"`)
+		assertContains(t, output, `contain "portcount", which aibox does not know and ignores`)
+	}
+}
+
+func TestCreateSaysWhichOfTheDefaultsItIgnores(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "setup")
+	path := test.Store.DefaultsPath()
+	content, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, append(content, []byte("sysmd = false\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	test.output.Reset()
+
+	test.mustRun(t, "create", "webshop", "--yes")
+
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	assertContains(t, output, `Note: the settings of your defaults`)
+	assertContains(t, output, `"sysmd"`)
+}
+
 func TestCreateFromTheSettingsOfAnotherBoxGetsItsOwnSharedFolder(t *testing.T) {
 	test := newTestApp(t)
 	test.mustRun(t, "create", "original", "--yes")

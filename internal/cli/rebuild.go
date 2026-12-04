@@ -29,6 +29,8 @@ func (app *App) rebuild(name string) error {
 	if err != nil {
 		return err
 	}
+	// Rebuilding is what a user does after changing box.toml by hand.
+	app.noteUnknownSettings(app.Store.BoxSettingsPath(name), fmt.Sprintf("box %q", name))
 	savedBox, err = app.withRealSharedFolder(savedBox)
 	if err != nil {
 		return err
