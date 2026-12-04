@@ -1734,6 +1734,29 @@ func TestCreateSaysWhatTheBoxCanReach(t *testing.T) {
 	}
 }
 
+func TestCreateSaysThatTheSELinuxLabelOfTheSharedFolderChanges(t *testing.T) {
+	test := newTestApp(t)
+	test.Host.SELinuxEnforcing = true
+	test.mustRun(t, "create", "webshop", "--yes")
+	created, _ := test.Store.LoadBox("webshop")
+
+	// The label stays for good, so the user is told, with the way back.
+	// The output is wrapped, so the line breaks are taken out before comparing.
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	assertContains(t, output, "changes its SELinux label for good")
+	assertContains(t, output, "`restorecon -R "+created.SharedFolder+"`")
+}
+
+func TestCreateDoesNotMentionSELinuxLabelsWithoutSELinux(t *testing.T) {
+	test := newTestApp(t)
+
+	test.mustRun(t, "create", "webshop", "--yes")
+
+	if strings.Contains(test.output.String(), "restorecon") {
+		t.Errorf("the host has no SELinux, but the output speaks of its labels:\n%s", test.output)
+	}
+}
+
 func TestDeleteRemovesABoxWhoseSettingsCannotBeRead(t *testing.T) {
 	test := newTestApp(t)
 	test.mustRun(t, "create", "broken", "--yes")

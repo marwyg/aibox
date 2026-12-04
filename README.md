@@ -173,8 +173,9 @@ Two habits that matter:
 
 - Do not copy your personal SSH key into a box. Create a separate key or an access token that
   is limited to what the box needs.
-- Files in the shared folder that were written by the box (scripts, git hooks) run with your
-  full rights if you execute them on your host computer.
+- Treat the shared folder like a download from a stranger. What the box writes there acts
+  with your full rights once your host computer runs it, and git or an editor can run it just
+  by opening the folder. Use git inside the box.
 
 ## Where aibox keeps its files
 

@@ -24,6 +24,7 @@ import (
 
 	"aibox/internal/agents"
 	"aibox/internal/box"
+	"aibox/internal/container"
 	"aibox/internal/host"
 )
 
@@ -118,7 +119,7 @@ func (mode Mode) texts() modeTexts {
 			confirmLabel: "Save and rebuild",
 			confirmDescription: "Saves the settings and builds the box again with them. " +
 				"The home directory inside the box is kept. Packages that were installed " +
-				"by hand inside the box are not kept.",
+				"by hand inside the box are not kept. " + container.NetworkReminder,
 			cancelDescription: "Leaves without changing the box.",
 		}
 	case ModeSetup:
@@ -127,14 +128,15 @@ func (mode Mode) texts() modeTexts {
 			introduction: "Choose once how new boxes start. Each box can still be set up differently.",
 			confirmLabel: "Save defaults",
 			confirmDescription: "Saves these values as the starting point for every new box. To change " +
-				"them later, run `aibox setup` again.",
+				"them later, run `aibox setup` again. Whatever you choose here, every box can reach " +
+				"the internet and your local network; aibox cannot restrict that yet.",
 			cancelDescription: "Leaves without saving.",
 		}
 	default:
 		return modeTexts{
 			title:              "Create a new box",
 			confirmLabel:       "Create box",
-			confirmDescription: "Creates the box with the settings shown above.",
+			confirmDescription: "Creates the box with the settings shown above. " + container.NetworkReminder,
 			cancelDescription:  "Leaves without creating a box.",
 		}
 	}

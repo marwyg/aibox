@@ -290,4 +290,10 @@ func (app *App) sayWhatTheBoxCanReach(builtBox box.Box) {
 	for _, entry := range container.Summary(builtBox, app.Host) {
 		app.sayListItem(entry)
 	}
+	if app.Host.SELinuxEnforcing {
+		// The label stays when the box is deleted, and nothing else on the host
+		// shows that aibox changed it, so the way back is given here.
+		app.sayListItem(container.SharedFolderLabelNote + " To undo it once the box is deleted: " +
+			"`restorecon -R " + podman.ShellQuoted(builtBox.SharedFolder) + "`")
+	}
 }

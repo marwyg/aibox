@@ -30,10 +30,17 @@ a box may open windows, so it runs without SELinux confinement.
 ## What every box can reach
 
 - **The shared folder.** Everything in it can be read, changed and deleted by programs in the
-  box. That is its purpose. It works in both directions: a script, git hook or build file that
-  a program in the box writes there runs with your full rights if you execute it on your
-  computer. Review what you run from the shared folder, or work with those files only from
-  inside the box.
+  box. That is its purpose. It works in both directions: what a program in the box writes
+  there acts with your full rights once your host computer runs it. Treat the folder like a
+  download from a stranger. Running a file yourself is not the only way to run it:
+  - **git.** A repository carries its own settings and hooks. If a program in the box changes
+    them, a command as harmless as `git status` on your host computer runs what the box wrote.
+    Shell prompts that show the git state do that as soon as you `cd` into the folder.
+  - **Editors and build tools.** Many load project settings, tasks or scripts when a folder is
+    opened.
+
+  The safe habit is to use git, editors and build tools for these files inside the box, and on
+  your host computer only to look at them or copy them.
 - **The internet and your local network.** A box has normal outgoing network access. A program
   in the box can upload anything it can read (the shared folder, the box's home directory) and
   can reach devices in your network such as your router or a NAS. Connections from a box carry
@@ -60,9 +67,12 @@ folders in it such as `~/.ssh`, system folders, `/tmp`, and the home directories
 users. Symbolic links are followed before this check, so a link cannot smuggle such a folder
 in. Each box needs a folder of its own; folders of two boxes may not lie inside each other.
 
-On systems with SELinux, sharing a folder permanently changes its SELinux label so that
-containers may use it. Do not choose a folder that a service on your host computer, such as a web
-server, reads as well.
+On systems with SELinux, sharing a folder permanently changes its SELinux label, and that of
+every file in it, so that containers may use it. The label stays when the box is deleted.
+aibox says so when the folder is chosen and after the box is built, together with the command
+that restores the usual label (`restorecon -R <folder>`). For a folder in your home directory
+the changed label has no effect on your own programs. Do not choose a folder that a service on
+your host computer, such as a web server, reads as well.
 
 ### Open windows on your desktop
 
@@ -91,9 +101,16 @@ confined container to talk to the desktop. The other protections listed above st
 
 Programs in the box talk directly to the graphics driver in the kernel of your host computer.
 Drivers are large and complex, so this is a larger attack surface than a box without GPU
-access. Only the devices for rendering are passed, not the ones that control monitors. For
-NVIDIA cards, SELinux confinement is switched off for the box, as NVIDIA's own documentation
-requires.
+access.
+
+For AMD and Intel cards, only the devices for rendering are passed, not the ones that control
+monitors.
+
+For NVIDIA cards, aibox asks for the card by the name that the NVIDIA Container Toolkit
+defines, and the toolkit decides which devices and libraries the box gets. That can include
+devices that control monitors. aibox has not been tested with NVIDIA cards yet, so this page
+makes no promise about them. SELinux confinement is switched off for such a box, as NVIDIA's
+own documentation requires.
 
 ### Forwarded ports
 
@@ -143,7 +160,8 @@ removing those from your host computer needs `podman unshare rm`.
   user may use. aibox sets no limits yet.
 - A program in the box that changes the shell prompt. The `(aibox)` mark in the prompt helps
   you, but a program in the box can change it or imitate the prompt of your host computer.
-- Mistakes on your side, such as running untrusted files from the shared folder.
+- Mistakes on your side, such as running files from the shared folder on your host computer,
+  or using git or an editor's project features on it there (see "The shared folder" above).
 
 ## Reporting a problem
 

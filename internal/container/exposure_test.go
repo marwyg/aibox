@@ -49,6 +49,24 @@ func TestDisplayExposureDependsOnTheDesktop(t *testing.T) {
 	}
 }
 
+func TestTheFixedExposureSentencesSayWhatMatters(t *testing.T) {
+	// These sentences are security statements. Each test row pins the words that
+	// must not get lost or turn into their opposite when a text is reworded.
+	for _, check := range []struct{ name, sentence, mustContain string }{
+		{"shared folder: running is not the only danger", SharedFolderExposure, "git or an editor can run it just by opening the folder"},
+		{"shared folder: full rights", SharedFolderExposure, "with your full rights"},
+		{"network: internet", NetworkExposure, "can reach the internet"},
+		{"network: local network", NetworkExposure, "the devices in your local network"},
+		{"network reminder", NetworkReminder, "can reach the internet and your local network"},
+		{"network reminder: no restriction", NetworkReminder, "cannot restrict that yet"},
+		{"ports: other devices", PortsExposure, "Other devices in your network cannot."},
+	} {
+		if !strings.Contains(check.sentence, check.mustContain) {
+			t.Errorf("%s: %q should contain %q", check.name, check.sentence, check.mustContain)
+		}
+	}
+}
+
 func TestGPUExposureMentionsSELinuxOnlyForNvidia(t *testing.T) {
 	if strings.Contains(GPUExposure(waylandHost()), "SELinux") {
 		t.Error("render devices do not need SELinux switched off")

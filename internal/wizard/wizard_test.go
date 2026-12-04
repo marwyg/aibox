@@ -441,10 +441,39 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	}
 }
 
+func TestTheConfirmActionSaysThatEveryBoxHasNetworkAccess(t *testing.T) {
+	// The network is no setting, so no row explains it. The user reads it where
+	// the box is confirmed, before it exists.
+	for name, options := range map[string]Options{"create": createOptions(), "edit": editOptions(), "setup": setupOptions()} {
+		session := start(t, options)
+		session.goToConfirm()
+
+		screen := strings.Join(strings.Fields(strings.Join(session.lines(), " ")), " ")
+		for _, want := range []string{"reach the internet and your local network", "aibox cannot restrict that yet"} {
+			if !strings.Contains(screen, want) {
+				t.Errorf("%s: the confirm action should say %q, but the screen shows:\n%s", name, want, strings.Join(session.lines(), "\n"))
+			}
+		}
+	}
+}
+
+func TestTheSharedFolderSaysThatItsSELinuxLabelChanges(t *testing.T) {
+	withSELinux := createOptions()
+	withSELinux.Host.SELinuxEnforcing = true
+	session := start(t, withSELinux)
+	session.goTo("Shared folder")
+	session.expectText("changes its SELinux label for good")
+
+	// A host without SELinux has no labels to speak of.
+	session = start(t, createOptions())
+	session.goTo("Shared folder")
+	session.expectNoText("SELinux label")
+}
+
 func TestAWindowThatIsTooSmallSaysSo(t *testing.T) {
 	session := start(t, createOptions())
 
-	// Without blank lines the main menu still fits into 22 lines (it needs 21).
+	// Without blank lines the main menu just fits into 22 lines.
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 22})
 	session.expectText("Create box", "esc cancel")
 	if height := len(session.lines()); height > 22 {
@@ -452,7 +481,7 @@ func TestAWindowThatIsTooSmallSaysSo(t *testing.T) {
 	}
 
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 12})
-	session.expectText("This window is too small to show the settings. Please make it at least 21 lines high")
+	session.expectText("This window is too small to show the settings. Please make it at least 22 lines high")
 	session.expectNoText("Distribution")
 
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 24})

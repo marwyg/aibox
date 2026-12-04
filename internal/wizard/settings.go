@@ -239,6 +239,12 @@ func allSettings(catalog agents.Catalog) []setting {
 				"exchanging files. You can write ~ for your home directory and " + box.NamePlaceholder +
 				" for the name of the box.",
 			securityNote: container.SharedFolderExposure,
+			hostNote: func(hostFacts host.Host) string {
+				if hostFacts.SELinuxEnforcing {
+					return container.SharedFolderLabelNote
+				}
+				return ""
+			},
 			menuValue:    sharedFolderValue,
 			editableText: func(draft box.Box) string { return draft.SharedFolder },
 			storeText: func(draft *box.Box, text string) error {

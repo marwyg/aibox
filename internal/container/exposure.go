@@ -13,10 +13,15 @@ import (
 const SELinuxExposure = "On your host computer aibox also has to switch off SELinux confinement for this " +
 	"box; the other container protections stay active."
 
-// SharedFolderExposure says what sharing a folder means.
+// SharedFolderExposure says what sharing a folder means. Running a file is not
+// the only way to run it: git reads the settings and hooks of a repository on
+// commands as harmless as `git status`, and editors load project settings.
 const SharedFolderExposure = "Programs in the box can read, change and delete everything in this folder. " +
-	"Scripts and git hooks that the box writes there act with your full rights if you run them " +
-	"on your host computer."
+	"Treat it like a download from a stranger: what the box writes there acts with your full rights " +
+	"when you run it on your host computer, and git or an editor can run it just by opening the folder."
+
+// SharedFolderLabelNote says what sharing does to a folder on a host with SELinux.
+const SharedFolderLabelNote = "Sharing a folder changes its SELinux label for good, so that the box may use it."
 
 // PortsExposure says who can reach the forwarded ports.
 const PortsExposure = "Every program on your host computer can reach these apps, including web pages " +
@@ -26,6 +31,12 @@ const PortsExposure = "Every program on your host computer can reach these apps,
 const NetworkExposure = "Programs in the box can reach the internet, the devices in your local network, " +
 	"and servers on your host computer that listen on all network interfaces (not those that listen " +
 	"on localhost only)."
+
+// NetworkReminder is the short form of NetworkExposure for the settings menu. The
+// network is no setting, so no row of the menu explains it; the menu says it
+// where the user confirms.
+const NetworkReminder = "Like every box, it can reach the internet and your local network; " +
+	"aibox cannot restrict that yet."
 
 // DisplayExposure says what programs in a box can do on the desktop of this host
 // when the box has the given display setting. It is "" for a box without display.
