@@ -395,4 +395,7 @@ packages, from the inside out:
 
 ## License
 
-MIT
+aibox is licensed under the [Apache License, Version 2.0](LICENSE). You may use, change and
+pass it on, also in your own products, as long as the licence and the [NOTICE](NOTICE) file
+stay with it and changed files say that they were changed. The authors are named in
+[AUTHORS](AUTHORS).
