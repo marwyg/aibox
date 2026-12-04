@@ -152,6 +152,14 @@ func (app *App) checkPodmanNamesAreFree(newBox box.Box) error {
 // draftForNewBox returns the draft a new box starts from: the user's defaults,
 // changed by the settings file given with --from, if there is one.
 func (app *App) draftForNewBox(options createOptions) (box.Box, error) {
+	if options.settingsFile != "" {
+		// A file that cannot be used is refused before anything else happens:
+		// before the user is told about defaults, or asked to choose them, for a
+		// box that will not be made.
+		if _, err := box.ReadSettingsFile(options.settingsFile, box.Box{}); err != nil {
+			return box.Box{}, err
+		}
+	}
 	draft, err := app.loadOrChooseDefaults(options.skipWizard)
 	if err != nil {
 		return box.Box{}, err

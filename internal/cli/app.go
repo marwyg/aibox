@@ -17,6 +17,7 @@ package cli
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -198,7 +199,11 @@ func (app *App) confirm(question string) (bool, error) {
 	answer, err := bufio.NewReader(app.Input).ReadString('\n')
 	if err != nil && answer == "" {
 		app.Activity.Record("asked: %s\nno answer could be read: %v", question, err)
-		return false, fmt.Errorf("reading your answer: %w", err)
+		// The question was printed without a line break, and nothing was typed.
+		app.say("")
+		// This happens in a script and with input from a file, where nobody can
+		// answer. Every command that asks takes --yes.
+		return false, errors.New("no answer was given, so nothing was done; add `--yes` to go on without being asked")
 	}
 	answer = strings.ToLower(strings.TrimSpace(answer))
 	confirmed := answer == "y" || answer == "yes"

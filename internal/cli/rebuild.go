@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -111,7 +112,7 @@ func (app *App) withRealSharedFolder(savedBox box.Box) (box.Box, error) {
 
 	if err := box.Validate(savedBox, app.Host); err != nil {
 		if savedBox.SharedFolder != writtenFolder {
-			err = fmt.Errorf("%w\n(its settings say %q, which is the same place)", err, writtenFolder)
+			err = fmt.Errorf("%w\n(its settings say %q, %s)", err, writtenFolder, howItIsTheSamePlace(writtenFolder))
 		}
 		return box.Box{}, fmt.Errorf("the saved settings of box %q cannot be used; correct them with `aibox edit %s`:\n%w",
 			savedBox.Name, savedBox.Name, err)
@@ -122,9 +123,19 @@ func (app *App) withRealSharedFolder(savedBox box.Box) (box.Box, error) {
 	if err := app.saveBox(savedBox); err != nil {
 		return box.Box{}, err
 	}
-	app.sayWrapped("The shared folder of box %q is %s; its settings said %s, which is the same place.",
-		savedBox.Name, savedBox.SharedFolder, writtenFolder)
+	app.sayWrapped("The shared folder of box %q is %s; its settings said %s, %s.",
+		savedBox.Name, savedBox.SharedFolder, writtenFolder, howItIsTheSamePlace(writtenFolder))
 	return savedBox, nil
+}
+
+// howItIsTheSamePlace says why a folder as it is written in the settings and its
+// real location are one folder: "~" stands for the home directory, and everything
+// else that Resolve changes is a symbolic link on the way.
+func howItIsTheSamePlace(writtenFolder string) string {
+	if strings.HasPrefix(writtenFolder, "~") {
+		return "which is the same place"
+	}
+	return "which leads there through a symbolic link"
 }
 
 // needsNewPorts reports whether the saved ports of a box cannot be used as they

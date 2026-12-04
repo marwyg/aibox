@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -178,9 +179,14 @@ func (app *App) deleteSharedFolder(deletedBox box.Box) error {
 		// in podman's user namespace. `podman unshare` runs a command inside it.
 		// The user copies this command, so the folder is quoted: without quotes a
 		// path with a space would name two other folders.
-		return fmt.Errorf("deleting the shared folder: %w\n\nFiles that were created as root inside the box "+
-			"cannot be deleted by your user directly. This removes them:\n\n    podman unshare rm -rf %s",
-			err, podman.ShellQuoted(sharedFolder))
+		if !errors.Is(err, fs.ErrPermission) {
+			return fmt.Errorf("deleting the shared folder: %w", err)
+		}
+		// The path is named in the command only. In the sentence it would be
+		// wrapped at a space in it and read like two paths.
+		return fmt.Errorf("the shared folder could not be deleted completely: some files in it were created "+
+			"as root inside the box, and your user cannot delete those directly. This removes them:\n\n"+
+			"    podman unshare rm -rf %s", podman.ShellQuoted(sharedFolder))
 	}
 	app.say("Its shared folder was deleted: %s", sharedFolder)
 	return nil

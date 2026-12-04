@@ -1069,6 +1069,30 @@ func TestRebuildRepeatsEveryBuildStepAndReplacesTheContainer(t *testing.T) {
 	}
 }
 
+func TestAQuestionWithoutAnAnswerSaysHowToGoOnWithoutIt(t *testing.T) {
+	// In a script nobody can answer. The error says what to add, in plain words.
+	for _, command := range []string{"rebuild", "delete"} {
+		test := newTestApp(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		built, _ := test.Store.LoadBox("webshop")
+		test.podman.Respond([]string{"ps"}, containerBuiltWith(built, "running"), nil)
+		test.Input = strings.NewReader("")
+		callsBefore := len(test.podman.Calls)
+
+		err := test.run(command, "webshop")
+
+		if err == nil || !strings.Contains(err.Error(), "no answer was given") || !strings.Contains(err.Error(), "`--yes`") {
+			t.Errorf("%s: expected an error that names --yes, got: %v", command, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "EOF") {
+			t.Errorf("%s: the error shows the raw text of the system: %v", command, err)
+		}
+		if test.podmanChangedSomethingSince(callsBefore) || !test.Store.BoxExists("webshop") {
+			t.Errorf("%s: something was done although nobody answered", command)
+		}
+	}
+}
+
 func TestRebuildSaysWhatIsKeptAndWhatIsLostBeforeItBuilds(t *testing.T) {
 	// For a stopped box as well: nothing is asked, but the user is told while
 	// there is still time to press ctrl+c.
@@ -1187,6 +1211,10 @@ func TestRebuildDoesNotShareAPrivateFolderThroughALink(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "hidden folder") || !strings.Contains(err.Error(), link) {
 		t.Errorf("expected a refusal that names the hidden folder and the path in the settings, got: %v", err)
+	}
+	// Why the hidden folder is meant: the path in the settings is a link to it.
+	if err != nil && !strings.Contains(err.Error(), "which leads there through a symbolic link") {
+		t.Errorf("the refusal does not say that the path is a link: %v", err)
 	}
 	if len(test.podman.Calls) != callsBefore {
 		t.Errorf("podman was called although the folder leads to private files: %v", test.podman.Calls[callsBefore:])
@@ -1414,6 +1442,11 @@ func TestDeleteQuotesTheFolderInTheCommandItSuggests(t *testing.T) {
 	}
 	// Unquoted, the command would delete "<home>/work" and "stuff/webshop".
 	assertContains(t, err.Error(), "podman unshare rm -rf '"+sharedFolder+"'")
+	// The reason is said in plain words, not with the text of the system call.
+	assertContains(t, err.Error(), "some files in it were created as root inside the box")
+	if strings.Contains(err.Error(), "unlinkat") || strings.Contains(err.Error(), "permission denied") {
+		t.Errorf("the error shows the raw text of the system:\n%v", err)
+	}
 }
 
 func TestDeleteNeverRemovesADangerousSharedFolder(t *testing.T) {
@@ -1835,6 +1868,10 @@ func TestCreateRefusesASettingsFileWithAMisspelledSetting(t *testing.T) {
 	}
 	if test.Store.BoxExists("worker") || len(test.podman.Calls) > 0 {
 		t.Errorf("the box was created with the default display although the file asked for something else")
+	}
+	// Nothing is said about defaults for a box that is not made.
+	if strings.Contains(test.output.String(), "defaults") {
+		t.Errorf("the refusal comes after a remark about defaults:\n%s", test.output)
 	}
 }
 
