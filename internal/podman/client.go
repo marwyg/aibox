@@ -158,20 +158,25 @@ func (client Client) StopContainer(name string) error {
 	return nil
 }
 
-// Exit statuses with which `podman exec` reports that the command did not run
-// (see "Exit Status" in `man podman-exec`). Every other status is the status of
-// the command itself.
-const (
-	exitCodePodmanFailed         = 125
-	exitCodeCommandCannotBeRun   = 126
-	exitCodeCommandCannotBeFound = 127
-)
+// exitCodePodmanFailed is the exit status with which podman reports a failure of
+// its own, before it ran anything in the container.
+const exitCodePodmanFailed = 125
 
 // EnterContainer opens a login shell in a running container and returns when the
 // user leaves the shell. The shell runs as the given user and starts in the given
 // directory inside the container.
-func (client Client) EnterContainer(containerName, user, workingDirectory string) error {
-	err := client.runner.RunInteractive("exec",
+//
+// shellStatus is the exit status of the session. A shell ends with the status of
+// the last command the user typed: 1 after a failed `grep`, 127 after a mistyped
+// command, 130 after ctrl+c. None of that is a failure of aibox, so it is no error.
+//
+// The status alone cannot tell whether the shell ran. Tried on real podman 5.8:
+// a program that is not in the container gives 127, the same as a mistyped last
+// command, and a container that is not running gives 255. Only 125 is podman's
+// own and is returned as an error. A caller that sees another status than 0 can
+// ask whether the container still runs (see `aibox enter`).
+func (client Client) EnterContainer(containerName, user, workingDirectory string) (shellStatus int, err error) {
+	err = client.runner.RunInteractive("exec",
 		"--interactive", // the shell reads the user's keyboard
 		"--tty",         // the shell gets a terminal, so prompts, colours and full-screen programs work
 		"--user", user,
@@ -179,27 +184,14 @@ func (client Client) EnterContainer(containerName, user, workingDirectory string
 		containerName,
 		"/bin/bash", "--login", // a login shell reads /etc/profile, like a shell on a normal installation
 	)
-	if err != nil && !shellRanAndEnded(err) {
-		return fmt.Errorf("opening a shell in the container %q: %w", containerName, err)
-	}
-	return nil
-}
-
-// shellRanAndEnded reports whether err only carries the exit status of the shell
-// itself. A shell ends with the status of the last command the user typed, so
-// leaving a shell after a failed `grep` ends podman with status 1. That is not a
-// failure of aibox and must not be shown as one. Only the three statuses that
-// podman reserves mean that the shell never ran.
-func shellRanAndEnded(err error) bool {
 	var commandError *CommandError
-	if !errors.As(err, &commandError) {
-		return false
+	switch {
+	case err == nil:
+		return 0, nil
+	case !errors.As(err, &commandError), commandError.ExitCode == exitCodePodmanFailed:
+		return 0, fmt.Errorf("opening a shell in the container %q: %w", containerName, err)
 	}
-	switch commandError.ExitCode {
-	case exitCodePodmanFailed, exitCodeCommandCannotBeRun, exitCodeCommandCannotBeFound:
-		return false
-	}
-	return true
+	return commandError.ExitCode, nil
 }
 
 // RemoveContainer removes a container, stopping it first when it is running.

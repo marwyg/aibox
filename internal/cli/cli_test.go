@@ -684,6 +684,41 @@ func TestEditKeepsThePortsWhenTheirNumberStays(t *testing.T) {
 	}
 }
 
+func TestEnterDoesNotReportTheLastCommandOfTheShellAsAFailure(t *testing.T) {
+	// 127: the last command typed in the box was mistyped, then ctrl+d.
+	for _, shellStatus := range []int{1, 126, 127, 130} {
+		test := newTestApp(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		test.podman.Respond([]string{"ps"}, containerList("aibox-webshop", "running", 20000, 3), nil)
+		test.podman.Respond([]string{"exec", "--interactive"}, "", &podman.CommandError{ExitCode: shellStatus})
+		test.output.Reset()
+
+		if err := test.run("enter", "webshop"); err != nil {
+			t.Errorf("shell status %d: leaving the shell was reported as a failure: %v", shellStatus, err)
+		}
+		if output := test.output.String(); strings.Contains(output, "Note:") {
+			t.Errorf("shell status %d: the box runs, so there is nothing to say, but aibox printed:\n%s", shellStatus, output)
+		}
+	}
+}
+
+func TestEnterSaysWhenTheShellEndedBecauseTheBoxStopped(t *testing.T) {
+	test := newTestApp(t)
+	test.mustRun(t, "create", "webshop", "--yes")
+	// The box runs when the shell is opened and has stopped when it ends. 255 is
+	// what real podman returns for a container that is not running.
+	test.podman.RespondInTurn([]string{"ps"},
+		containerList("aibox-webshop", "running", 20000, 3), containerList("aibox-webshop", "exited", 20000, 3))
+	test.podman.Respond([]string{"exec", "--interactive"}, "", &podman.CommandError{ExitCode: 255})
+	test.output.Reset()
+
+	test.mustRun(t, "enter", "webshop")
+
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	assertContains(t, output, `Note: box "webshop" is not running any more, so the shell has ended.`)
+	assertContains(t, output, "`aibox enter webshop` starts it again")
+}
+
 func TestEditWithoutChangesDoesNothing(t *testing.T) {
 	test := newTestApp(t)
 	test.mustRun(t, "create", "webshop", "--yes")

@@ -64,7 +64,8 @@ func TestEachOperationRunsTheRightPodmanCommand(t *testing.T) {
 		{
 			name: "EnterContainer opens a login shell on the user's terminal",
 			operate: func(client Client) error {
-				return client.EnterContainer("aibox-demo", "anna", "/home/anna/host-share")
+				_, err := client.EnterContainer("aibox-demo", "anna", "/home/anna/host-share")
+				return err
 			},
 			want: Call{Mode: Interactive, Arguments: []string{"exec", "--interactive", "--tty", "--user", "anna", "--workdir", "/home/anna/host-share", "aibox-demo", "/bin/bash", "--login"}},
 		},
@@ -156,7 +157,10 @@ func TestEachOperationExplainsAFailureOfPodman(t *testing.T) {
 		{"CreateContainer", func(client Client) error { return client.CreateContainer([]string{"localhost/aibox-demo"}) }, "creating the container"},
 		{"StartContainer", func(client Client) error { return client.StartContainer("aibox-demo") }, `starting the container "aibox-demo"`},
 		{"StopContainer", func(client Client) error { return client.StopContainer("aibox-demo") }, `stopping the container "aibox-demo"`},
-		{"EnterContainer", func(client Client) error { return client.EnterContainer("aibox-demo", "anna", "/home/anna") }, `opening a shell in the container "aibox-demo"`},
+		{"EnterContainer", func(client Client) error {
+			_, err := client.EnterContainer("aibox-demo", "anna", "/home/anna")
+			return err
+		}, `opening a shell in the container "aibox-demo"`},
 		{"ContainerState", func(client Client) error { _, err := client.ContainerState("aibox-demo"); return err }, `looking up the container "aibox-demo"`},
 		{"ContainerStates", func(client Client) error { _, err := client.ContainerStates(); return err }, "listing the containers of aibox"},
 		{"PublishedHostPorts", func(client Client) error { _, err := client.PublishedHostPorts(); return err }, "listing the ports that containers publish"},
@@ -205,6 +209,7 @@ func TestVersionRemovesTheLineEnd(t *testing.T) {
 }
 
 func TestEnterContainerTreatsTheExitStatusOfTheShellAsNormal(t *testing.T) {
+	// The statuses in the second half were tried on real podman 5.8.9.
 	cases := []struct {
 		name      string
 		exitCode  int
@@ -213,9 +218,10 @@ func TestEnterContainerTreatsTheExitStatusOfTheShellAsNormal(t *testing.T) {
 		{"the last command the user typed failed", 1, false},
 		{"the user pressed Ctrl-C and then left the shell", 130, false},
 		{"the user typed `exit 3`", 3, false},
-		{"podman itself failed, for example because the container is not running", 125, true},
-		{"the shell could not be run", 126, true},
-		{"the shell was not found in the container", 127, true},
+		{"the last command the user typed was mistyped (command not found)", 127, false},
+		{"the last command the user typed could not be run (no permission)", 126, false},
+		{"the container was not running: the caller finds that out", 255, false},
+		{"podman itself failed before it ran anything", 125, true},
 	}
 
 	for _, testCase := range cases {
@@ -223,10 +229,13 @@ func TestEnterContainerTreatsTheExitStatusOfTheShellAsNormal(t *testing.T) {
 			fake := &FakeRunner{}
 			fake.Respond([]string{"exec"}, "", podmanFailure(testCase.exitCode, ""))
 
-			err := NewClient(fake).EnterContainer("aibox-demo", "anna", "/home/anna")
+			shellStatus, err := NewClient(fake).EnterContainer("aibox-demo", "anna", "/home/anna")
 
 			if gotError := err != nil; gotError != testCase.wantError {
 				t.Errorf("exit status %d: got error %v, want an error: %v", testCase.exitCode, err, testCase.wantError)
+			}
+			if !testCase.wantError && shellStatus != testCase.exitCode {
+				t.Errorf("got the shell status %d, want %d", shellStatus, testCase.exitCode)
 			}
 		})
 	}
@@ -236,7 +245,7 @@ func TestEnterContainerReportsThatPodmanCouldNotBeStarted(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"exec"}, "", errors.New("the podman program was not found"))
 
-	err := NewClient(fake).EnterContainer("aibox-demo", "anna", "/home/anna")
+	_, err := NewClient(fake).EnterContainer("aibox-demo", "anna", "/home/anna")
 
 	if err == nil || !strings.Contains(err.Error(), "was not found") {
 		t.Errorf("got %v, want the error of the runner", err)
