@@ -9,10 +9,10 @@ import (
 )
 
 func TestWarnings(t *testing.T) {
-	waylandAndX11Box := recommendedBox(waylandHost())
+	waylandAndX11Box := openBox(waylandHost())
 	waylandAndX11Box.Display = box.DisplayWaylandAndX11
 
-	x11Box := recommendedBox(waylandHost())
+	x11Box := openBox(waylandHost())
 	x11Box.Display = box.DisplayX11
 
 	waylandOnlyHost := waylandHost()
@@ -31,7 +31,7 @@ func TestWarnings(t *testing.T) {
 	}{
 		{
 			name: "says nothing when the host offers everything the box wants",
-			box:  recommendedBox(waylandHost()),
+			box:  openBox(waylandHost()),
 			host: waylandHost(),
 		},
 		{
@@ -41,7 +41,7 @@ func TestWarnings(t *testing.T) {
 		},
 		{
 			name: "explains a missing Wayland socket and a missing GPU",
-			box:  recommendedBox(waylandHost()),
+			box:  openBox(waylandHost()),
 			host: hostWithoutDesktop(),
 			warnings: [][]string{
 				{"Wayland", "no Wayland socket", "desktop", "rebuild"},
@@ -68,7 +68,7 @@ func TestWarnings(t *testing.T) {
 		},
 		{
 			name: "gives the commands that set up the NVIDIA Container Toolkit",
-			box:  recommendedBox(hostWithoutToolkit),
+			box:  openBox(hostWithoutToolkit),
 			host: hostWithoutToolkit,
 			warnings: [][]string{
 				{

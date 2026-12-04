@@ -129,6 +129,29 @@ func (test *testApp) lastCall(t *testing.T, command string) podman.Call {
 }
 
 // containerList is what `podman ps --format json` prints for one container.
+// openDefaults returns defaults with everything switched on that the host offers
+// safely: windows on a desktop that keeps programs apart, the graphics card, and
+// three ports. The recommended defaults switch all of them off.
+func openDefaults(hostFacts host.Host) box.Box {
+	defaults := box.RecommendedDefaults(hostFacts)
+	if hostFacts.HasWayland() && hostFacts.WaylandProtection() != host.WaylandProtectsNothing {
+		defaults.Display = box.DisplayWayland
+	}
+	defaults.GPU = hostFacts.HasGPU()
+	defaults.PortCount = 3
+	return defaults
+}
+
+// saveOpenDefaults makes openDefaults the defaults of the user, as if they had
+// switched everything on in `aibox setup`. Tests about ports, windows and the
+// graphics card start with it, so that `aibox create --yes` gives a box that has them.
+func (test *testApp) saveOpenDefaults(t *testing.T) {
+	t.Helper()
+	if err := test.Store.SaveDefaults(openDefaults(test.Host)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func containerList(containerName, state string, firstPort, portCount int) string {
 	return fmt.Sprintf(`[{"Names":[%q],"State":%q,"Ports":[{"host_port":%d,"range":%d}]}]`,
 		containerName, state, firstPort, portCount)
@@ -151,8 +174,13 @@ func TestCreateWithYesBuildsABoxFromTheRecommendedDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantSharedFolder := filepath.Join(test.Host.HomeDirectory, "aibox", "webshop")
-	if created.User != "anna" || created.SharedFolder != wantSharedFolder || created.FirstPort != 20000 || created.PortCount != 3 {
+	if created.User != "anna" || created.SharedFolder != wantSharedFolder {
 		t.Errorf("unexpected box: %+v", created)
+	}
+	// The host of the test has a GNOME desktop and a graphics card. A box made
+	// without choosing anything still gets neither, and no ports.
+	if created.Display != box.DisplayOff || created.GPU || created.PortCount != 0 || created.FirstPort != 0 || created.Agents != nil {
+		t.Errorf("the recommended defaults opened something: %+v", created)
 	}
 	if _, err := os.Stat(wantSharedFolder); err != nil {
 		t.Errorf("the shared folder was not created: %v", err)
@@ -168,7 +196,12 @@ func TestCreateWithYesBuildsABoxFromTheRecommendedDefaults(t *testing.T) {
 	if got != "ps volume ps image build rm create" {
 		t.Errorf("podman was called as %q, want \"ps volume ps image build rm create\"", got)
 	}
-	assertContains(t, test.lastCall(t, "create").String(), "--publish=127.0.0.1:20000-20002:20000-20002")
+	createCall := test.lastCall(t, "create").String()
+	for _, unwanted := range []string{"--publish", "wayland", "--device", "label=disable"} {
+		if strings.Contains(createCall, unwanted) {
+			t.Errorf("a box from the recommended defaults must not get %q:\n%s", unwanted, createCall)
+		}
+	}
 	assertContains(t, test.output.String(), "aibox enter webshop")
 	if len(test.wizardModes) != 0 {
 		t.Errorf("--yes must not show the menu, but it was shown in modes %v", test.wizardModes)
@@ -177,6 +210,7 @@ func TestCreateWithYesBuildsABoxFromTheRecommendedDefaults(t *testing.T) {
 
 func TestCreateGivesEveryBoxItsOwnPorts(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 
 	test.mustRun(t, "create", "first", "--yes")
 	test.mustRun(t, "create", "second", "--yes")
@@ -189,6 +223,7 @@ func TestCreateGivesEveryBoxItsOwnPorts(t *testing.T) {
 
 func TestCreateAvoidsPortsOfOtherContainersAndBusyPorts(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.podman.Respond([]string{"ps"}, containerList("some-database", "exited", 20000, 2), nil)
 	test.CanBind = func(port int) bool { return port != 20002 }
 
@@ -218,7 +253,7 @@ func TestFirstCreateAsksForDefaultsAndThenForTheBox(t *testing.T) {
 
 func TestCreateUsesTheSavedDefaults(t *testing.T) {
 	test := newTestApp(t)
-	defaults := box.RecommendedDefaults(test.Host)
+	defaults := openDefaults(test.Host)
 	defaults.Systemd = false
 	defaults.PortCount = 1
 	if err := test.Store.SaveDefaults(defaults); err != nil {
@@ -238,7 +273,7 @@ func TestCreateUsesTheSavedDefaults(t *testing.T) {
 
 func TestCreateCancelledInTheMenuCreatesNothing(t *testing.T) {
 	test := newTestApp(t)
-	test.Store.SaveDefaults(box.RecommendedDefaults(test.Host))
+	test.Store.SaveDefaults(openDefaults(test.Host))
 	test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
 		return box.Box{}, false, nil
 	}
@@ -253,7 +288,7 @@ func TestCreateCancelledInTheMenuCreatesNothing(t *testing.T) {
 
 func TestCreateTakesTheNameChosenInTheMenu(t *testing.T) {
 	test := newTestApp(t)
-	test.Store.SaveDefaults(box.RecommendedDefaults(test.Host))
+	test.Store.SaveDefaults(openDefaults(test.Host))
 	test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
 		edited := options.Draft
 		edited.Name = "from-the-menu"
@@ -294,7 +329,8 @@ func TestCreateWithYesNeedsAName(t *testing.T) {
 
 func TestCreateFromASettingsFile(t *testing.T) {
 	test := newTestApp(t)
-	settings := box.RecommendedDefaults(test.Host)
+	test.saveOpenDefaults(t)
+	settings := openDefaults(test.Host)
 	settings.Name = "original"
 	settings.Systemd = false
 	settings.FirstPort = 31000 // belongs to the box the file came from
@@ -375,7 +411,7 @@ func TestCreateThatFailsBeforeTheBuildLeavesNoBox(t *testing.T) {
 		{
 			name: "when the settings file asks for a user that cannot be used",
 			prepare: func(t *testing.T, test *testApp) {
-				settings := box.RecommendedDefaults(test.Host)
+				settings := openDefaults(test.Host)
 				settings.Name = "original"
 				settings.User = "root"
 				writeSettingsFile(t, unusableSettingsFile, settings)
@@ -392,6 +428,7 @@ func TestCreateThatFailsBeforeTheBuildLeavesNoBox(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			test := newTestApp(t)
+			test.saveOpenDefaults(t)
 			if testCase.prepare != nil {
 				testCase.prepare(t, test)
 			}
@@ -420,6 +457,7 @@ func TestCreateThatFailsBeforeTheBuildLeavesNoBox(t *testing.T) {
 
 func TestCreateThatFailsAtTheContainerKeepsTheSettingsAndTheirPorts(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.podman.Respond([]string{"create"}, "", &podman.CommandError{ExitCode: 125, Message: "no space left on device"})
 
 	err := test.run("create", "first", "--yes")
@@ -468,7 +506,7 @@ func TestFirstCreateWithoutChoosingDefaultsCreatesNothing(t *testing.T) {
 
 func TestCreateWithoutForwardedPorts(t *testing.T) {
 	test := newTestApp(t)
-	defaults := box.RecommendedDefaults(test.Host)
+	defaults := openDefaults(test.Host)
 	defaults.PortCount = 0
 	if err := test.Store.SaveDefaults(defaults); err != nil {
 		t.Fatal(err)
@@ -493,7 +531,7 @@ func TestCreateWithoutForwardedPorts(t *testing.T) {
 
 func TestCreateFillsInTheDefaultsWithoutChangingThem(t *testing.T) {
 	test := newTestApp(t)
-	defaults := box.RecommendedDefaults(test.Host)
+	defaults := openDefaults(test.Host)
 	defaults.User = "dev"
 	defaults.SharedFolder = "~/work/{name}/files"
 	if err := test.Store.SaveDefaults(defaults); err != nil {
@@ -577,6 +615,7 @@ func TestEnterAnUnknownBox(t *testing.T) {
 
 func TestStartExplainsAMissingDesktopSession(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes") // created on the desktop, shares the Wayland socket
 	test.Host.WaylandSocket = ""                  // now aibox runs outside the desktop session
 	test.podman.Respond([]string{"ps"}, containerList("aibox-webshop", "exited", 20000, 3), nil)
@@ -617,6 +656,7 @@ func TestStopLeavesABoxAloneThatIsNotRunning(t *testing.T) {
 
 func TestListShowsStatePortsAndSharedFolder(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	test.mustRun(t, "create", "api", "--yes")
 	test.podman.Respond([]string{"ps"}, containerList("aibox-webshop", "running", 20000, 3), nil)
@@ -647,6 +687,7 @@ func TestListWithoutBoxes(t *testing.T) {
 
 func TestEditRebuildsWithNewPortsWhenTheirNumberChanges(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	test.mustRun(t, "create", "api", "--yes") // takes 20003-20005
 	test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
@@ -669,6 +710,7 @@ func TestEditRebuildsWithNewPortsWhenTheirNumberChanges(t *testing.T) {
 
 func TestEditKeepsThePortsWhenTheirNumberStays(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
 		edited := options.Draft
@@ -746,6 +788,7 @@ func containerBuiltWith(builtBox box.Box, state string) string {
 func boxWhoseSettingsChangedAfterItWasBuilt(t *testing.T, state string) *testApp {
 	t.Helper()
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	built, _ := test.Store.LoadBox("webshop")
 	test.changeSavedBox(t, "webshop", func(savedBox *box.Box) { savedBox.GPU = false })
@@ -850,6 +893,7 @@ func TestEditMayPickFromTheBoxesOwnPortsWhenTheirNumberChanges(t *testing.T) {
 
 func TestEditCountsThePortsOfTheBoxesOwnContainerAsFree(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	// The box is running: podman lists its ports as published, and they cannot be bound.
 	test.podman.Respond([]string{"ps"}, containerList("aibox-webshop", "running", 20000, 3), nil)
@@ -1181,6 +1225,7 @@ func TestDeleteDoesNotRemoveAPrivateFolderThroughALink(t *testing.T) {
 
 func TestRebuildOutsideTheDesktopSessionLeavesTheDisplayOut(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes") // created on the desktop, shares the Wayland socket
 	test.Host.WaylandSocket = ""                  // now aibox runs outside the desktop session
 	test.output.Reset()
@@ -1557,7 +1602,7 @@ func TestSetupSavesTheChosenDefaults(t *testing.T) {
 
 func TestSetupStartsFromTheSavedDefaults(t *testing.T) {
 	test := newTestApp(t)
-	saved := box.RecommendedDefaults(test.Host)
+	saved := openDefaults(test.Host)
 	saved.PortCount = 7
 	test.Store.SaveDefaults(saved)
 	var shownPortCount int
@@ -1869,7 +1914,7 @@ func TestABuildStoppedWithCtrlCSaysWhatIsSavedAndWhatToRunNext(t *testing.T) {
 
 func TestEditOfABoxWithoutPortsKeepsTheOldContainerWhenTheBuildFails(t *testing.T) {
 	test := newTestApp(t)
-	defaults := box.RecommendedDefaults(test.Host)
+	defaults := openDefaults(test.Host)
 	defaults.PortCount = 0
 	if err := test.Store.SaveDefaults(defaults); err != nil {
 		t.Fatal(err)
@@ -1919,6 +1964,7 @@ func TestEditThatFindsNoFreePortsKeepsTheContainer(t *testing.T) {
 
 func TestRebuildNeverPublishesThePortsOfAnotherBox(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "first", "--yes")  // 20000-20002
 	test.mustRun(t, "create", "second", "--yes") // 20003-20005
 	// The user raises the number of ports in box.toml by hand.
@@ -1935,6 +1981,7 @@ func TestRebuildNeverPublishesThePortsOfAnotherBox(t *testing.T) {
 
 func TestRebuildPicksPortsForABoxThatWantsPortsAndHasNone(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	edited, _ := test.Store.LoadBox("webshop")
 	edited.FirstPort = 0 // as after removing the line from box.toml
@@ -1949,7 +1996,7 @@ func TestRebuildPicksPortsForABoxThatWantsPortsAndHasNone(t *testing.T) {
 
 func TestCreateIgnoresPickedPortsInTheDefaults(t *testing.T) {
 	test := newTestApp(t)
-	defaults := box.RecommendedDefaults(test.Host)
+	defaults := openDefaults(test.Host)
 	defaults.FirstPort = 80 // a first_port line in defaults.toml, which `aibox setup` accepts
 	if err := test.Store.SaveDefaults(defaults); err != nil {
 		t.Fatal(err)
@@ -2021,7 +2068,7 @@ func TestDeleteWithSharedFolderKeepsAFolderThatAnotherBoxStillUses(t *testing.T)
 
 func TestCreateRefusesASharedFolderThatOverlapsWithAnotherBox(t *testing.T) {
 	test := newTestApp(t)
-	test.Store.SaveDefaults(box.RecommendedDefaults(test.Host))
+	test.Store.SaveDefaults(openDefaults(test.Host))
 	test.mustRun(t, "create", "first", "--yes")
 	test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
 		edited := options.Draft
@@ -2073,7 +2120,7 @@ func TestCreateRefusesNamesThatPodmanAlreadyUsesForSomethingElse(t *testing.T) {
 
 func TestCreateFromAFileNeverTakesItsSharedFolder(t *testing.T) {
 	test := newTestApp(t)
-	settings := box.RecommendedDefaults(test.Host)
+	settings := openDefaults(test.Host)
 	settings.SharedFolder = "~/Documents" // a file from somewhere else must not pick what a box sees
 	settingsFile := filepath.Join(t.TempDir(), "box.toml")
 	settings.Name = "elsewhere"
@@ -2090,6 +2137,7 @@ func TestCreateFromAFileNeverTakesItsSharedFolder(t *testing.T) {
 
 func TestCreateSaysWhatTheBoxCanReach(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 
 	test.mustRun(t, "create", "webshop", "--yes")
 
@@ -2379,7 +2427,7 @@ func TestABuildOfAReleaseThatDoesNotExistSaysHowToChangeIt(t *testing.T) {
 			"Error: creating build container: reading manifest abc in registry.fedoraproject.org/fedora: manifest unknown",
 		&podman.CommandError{ExitCode: 125})
 
-	settings := box.RecommendedDefaults(test.Host)
+	settings := openDefaults(test.Host)
 	settings.Release = "abc"
 	settings.Name = "webshop"
 	settingsFile := filepath.Join(t.TempDir(), "box.toml")
@@ -2797,7 +2845,7 @@ func (test *testApp) callsTo(arguments []string) []podman.Call {
 
 func TestCreateSaysWhenTheAgentsAreInstalled(t *testing.T) {
 	test := newTestApp(t)
-	defaults := box.RecommendedDefaults(test.Host)
+	defaults := openDefaults(test.Host)
 	defaults.Agents = []string{"claude-code", "opencode"}
 	if err := test.Store.SaveDefaults(defaults); err != nil {
 		t.Fatal(err)

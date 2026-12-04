@@ -61,6 +61,7 @@ func TestTheActivityLogNeverHoldsTheKeyOfTheXServer(t *testing.T) {
 
 func TestTheActivityLogRecordsWhatAnEditChanged(t *testing.T) {
 	test := newTestApp(t)
+	test.saveOpenDefaults(t)
 	test.mustRun(t, "create", "webshop", "--yes")
 	test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
 		changed := options.Draft

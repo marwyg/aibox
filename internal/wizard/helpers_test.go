@@ -167,11 +167,25 @@ func headlessHost() host.Host {
 	return hostFacts
 }
 
+// openDefaults returns defaults with everything switched on that the host offers
+// safely: windows on a desktop that keeps programs apart, the graphics card, and
+// three ports. The tests use it for a box that has every feature, because the
+// recommended defaults switch all of them off.
+func openDefaults(hostFacts host.Host) box.Box {
+	defaults := box.RecommendedDefaults(hostFacts)
+	if hostFacts.HasWayland() && hostFacts.WaylandProtection() != host.WaylandProtectsNothing {
+		defaults.Display = box.DisplayWayland
+	}
+	defaults.GPU = hostFacts.HasGPU()
+	defaults.PortCount = 3
+	return defaults
+}
+
 // createOptions returns the options for creating a box on the Wayland host,
 // starting from the recommended defaults, with a name already filled in.
 func createOptions() Options {
 	hostFacts := waylandHost()
-	draft := box.RecommendedDefaults(hostFacts)
+	draft := openDefaults(hostFacts)
 	draft.Name = "demo"
 	return Options{Mode: ModeCreate, Draft: draft, Host: hostFacts, Agents: testAgents()}
 }
@@ -188,7 +202,7 @@ func editOptions() Options {
 // setupOptions returns the options for choosing the defaults.
 func setupOptions() Options {
 	hostFacts := waylandHost()
-	return Options{Mode: ModeSetup, Draft: box.RecommendedDefaults(hostFacts), Host: hostFacts, Agents: testAgents()}
+	return Options{Mode: ModeSetup, Draft: openDefaults(hostFacts), Host: hostFacts, Agents: testAgents()}
 }
 
 // testAgents returns the built-in agents, with the user's agents file where it

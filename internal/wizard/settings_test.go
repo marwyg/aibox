@@ -13,7 +13,7 @@ import (
 
 func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {
 	hostFacts := waylandHost()
-	draft := box.RecommendedDefaults(hostFacts)
+	draft := openDefaults(hostFacts)
 
 	for _, checked := range allSettings(agents.Builtin()) {
 		t.Run(checked.title, func(t *testing.T) {
@@ -166,7 +166,7 @@ func TestDisplayChoicesOnAHeadlessHostInTheWizard(t *testing.T) {
 	// be able to choose a default for later.
 	options := setupOptions()
 	options.Host = headlessHost()
-	options.Draft = box.RecommendedDefaults(options.Host)
+	options.Draft = openDefaults(options.Host)
 	session := start(t, options)
 	session.expectText("Open windows on your desktop No")
 

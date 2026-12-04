@@ -30,10 +30,13 @@ func waylandHost() host.Host {
 	}
 }
 
-// recommendedBox is what a user gets who accepts every suggestion of the wizard
-// on waylandHost: systemd, windows on the host desktop and the GPU are all on.
-func recommendedBox() box.Box {
+// openBox is a box on waylandHost with systemd, windows on the host desktop and
+// the graphics card all switched on. The recommended defaults switch the last two off.
+func openBox() box.Box {
 	draft := box.RecommendedDefaults(waylandHost())
+	draft.Display = box.DisplayWayland
+	draft.GPU = true
+	draft.PortCount = 3
 	draft.Name = "webshop"
 	return box.Resolve(draft, waylandHost())
 }
@@ -70,7 +73,7 @@ func TestGenerateMatchesGoldenFiles(t *testing.T) {
 		host       host.Host
 		goldenFile string
 	}{
-		{"recommended box with systemd, display and GPU", recommendedBox(), waylandHost(), "recommended.Containerfile"},
+		{"recommended box with systemd, display and GPU", openBox(), waylandHost(), "open.Containerfile"},
 		{"minimal box without systemd, display and GPU", minimalBox(), serverHost(), "minimal.Containerfile"},
 	}
 	for _, test := range tests {

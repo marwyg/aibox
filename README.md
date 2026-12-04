@@ -22,8 +22,11 @@ podman is too old.
 
 ## What you get
 
-- **A settings menu with sensible defaults.** `aibox create` shows one menu with every setting
-  and its current value. Change what you want, or just confirm.
+- **A settings menu that starts closed.** `aibox create` shows one menu with every setting and
+  its current value. Out of the box, nothing that opens a box up is switched on: no windows on
+  your desktop, no graphics card, no forwarded ports, no AI agent. Switch on what you need, or
+  just confirm. A box can get more later: `aibox edit` changes its settings and builds it
+  again, and its home directory is kept.
 - **Every setting explains itself.** Each one says what it does and, where it matters, what a
   program in the box can do once you switch it on. The notes fit your host computer: sharing your
   desktop means something different on GNOME, on KDE and on Sway.
@@ -32,12 +35,12 @@ podman is too old.
 - **A normal Linux system.** systemd, manual pages, an editor, git, a compiler and the usual
   command-line tools are installed. Your user in the box has your name and passwordless sudo.
 - **One shared folder per box.** `~/aibox/<box>/` on your host computer is `~/host-share` in the box.
-- **Windows and the graphics card, if you want them.** Programs in the box can open windows on your desktop
-  and use your graphics card.
-- **Forwarded ports.** Each box gets its own free ports, picked automatically from 20000 upward
-  (for example 20000-20002). Use them for your apps in the box: a development server on one of
-  them opens in the browser on your host computer at `localhost` and the same port number.
-  Only these ports are forwarded. A server on any other port, such as 3000 or 8080, cannot be
+- **Windows and the graphics card, if you want them.** Switched on, programs in the box can
+  open windows on your desktop and use your graphics card.
+- **Forwarded ports, if you want them.** Say how many ports a box should get, and aibox picks
+  free ones from 20000 upward (for example 20000-20002). Use them for your apps in the box: a
+  development server on one of them opens in the browser on your host computer at `localhost`
+  and the same port number. Only these ports are forwarded. A server on any other port, such as 3000 or 8080, cannot be
   reached from your host computer, so start it on one of the box's ports. Inside the box,
   `$AIBOX_PORTS` holds them (for example `20000-20002`).
 - **AI agents, installed for you.** Tick Claude Code, Antigravity CLI or OpenCode in the menu,
@@ -219,8 +222,8 @@ can reach. [docs/SECURITY.md](docs/SECURITY.md) lists exactly what each setting 
 
 How much a box that may open windows can see of your desktop depends on the desktop: GNOME
 keeps programs apart, KDE Plasma shares the clipboard, and Sway, Hyprland and similar desktops
-let programs capture the screen. aibox recommends the setting only where it is safe, and
-`aibox doctor` tells you what applies to your host computer.
+let programs capture the screen. Windows are switched off unless you switch them on; the menu
+and `aibox doctor` tell you what applies to your host computer.
 
 Two habits that matter:
 

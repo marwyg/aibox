@@ -77,9 +77,9 @@ func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
 	sway := waylandHost()
 	sway.Desktop = "sway"
 
-	withX11 := recommendedBox(gnome)
+	withX11 := openBox(gnome)
 	withX11.Display = box.DisplayWaylandAndX11
-	onlyX11 := recommendedBox(x11Host())
+	onlyX11 := openBox(x11Host())
 	onlyX11.Display = box.DisplayX11
 
 	for _, check := range []struct {
@@ -88,7 +88,7 @@ func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
 		wanted   []string
 		unwanted []string
 	}{
-		{"GNOME", Summary(recommendedBox(gnome), gnome), []string{
+		{"GNOME", Summary(openBox(gnome), gnome), []string{
 			"read, change and delete everything in it", "like a download from a stranger",
 			"Network: the internet and your local network; aibox cannot restrict that yet",
 			"every program on your host computer can reach them, other devices in your network cannot",
@@ -96,8 +96,8 @@ func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
 			"direct access to the graphics driver",
 			"SELinux: switched off for this box",
 		}, []string{"capture your screen"}},
-		{"KDE Plasma", Summary(recommendedBox(kde), kde), []string{"read the clipboard at any time"}, []string{"while focused"}},
-		{"Sway", Summary(withDisplay(recommendedBox(sway), box.DisplayWayland), sway), []string{"capture your screen and send keystrokes to other programs"}, []string{"cannot see other windows"}},
+		{"KDE Plasma", Summary(openBox(kde), kde), []string{"read the clipboard at any time"}, []string{"while focused"}},
+		{"Sway", Summary(withDisplay(openBox(sway), box.DisplayWayland), sway), []string{"capture your screen and send keystrokes to other programs"}, []string{"cannot see other windows"}},
 		{"Wayland and X11", Summary(withX11, gnome), []string{"Through X11 they can also observe and control programs"}, nil},
 		{"X11 desktop", Summary(onlyX11, x11Host()), []string{"read every keystroke and window, and control other programs"}, []string{"cannot see"}},
 	} {
@@ -135,7 +135,7 @@ func TestGPUExposureMentionsSELinuxOnlyForNvidia(t *testing.T) {
 }
 
 func TestSummaryDescribesWhatTheBoxReallyGets(t *testing.T) {
-	recommended := strings.Join(Summary(recommendedBox(waylandHost()), waylandHost()), "\n")
+	recommended := strings.Join(Summary(openBox(waylandHost()), waylandHost()), "\n")
 	for _, want := range []string{"Shared folder /home/anna/aibox/demo", "Network:", "Forwarded ports 20000-20002", "Windows on your desktop:", "Graphics card:"} {
 		if !strings.Contains(recommended, want) {
 			t.Errorf("expected %q in the summary:\n%s", want, recommended)
@@ -143,7 +143,7 @@ func TestSummaryDescribesWhatTheBoxReallyGets(t *testing.T) {
 	}
 
 	// The same box, built where there is no desktop and no GPU, gets neither.
-	withoutDesktop := strings.Join(Summary(recommendedBox(waylandHost()), hostWithoutDesktop()), "\n")
+	withoutDesktop := strings.Join(Summary(openBox(waylandHost()), hostWithoutDesktop()), "\n")
 	for _, unwanted := range []string{"Windows on your desktop:", "Graphics card:"} {
 		if strings.Contains(withoutDesktop, unwanted) {
 			t.Errorf("the summary mentions %q although the box does not get it:\n%s", unwanted, withoutDesktop)
@@ -157,7 +157,7 @@ func TestSummaryDescribesWhatTheBoxReallyGets(t *testing.T) {
 }
 
 func TestWarningsExplainWhyAnX11DesktopIsNotSharedAsOlderPrograms(t *testing.T) {
-	resolvedBox := recommendedBox(waylandHost())
+	resolvedBox := openBox(waylandHost())
 	resolvedBox.Display = box.DisplayWaylandAndX11
 
 	warnings := strings.Join(Warnings(resolvedBox, x11Host()), "\n")

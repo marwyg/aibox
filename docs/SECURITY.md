@@ -24,8 +24,13 @@ without running containers, so these parts rest on their documentation;
 | Dropped capabilities, seccomp | Podman's default restrictions on what programs in the box may ask the kernel to do. |
 
 SELinux confinement, an extra layer on Fedora and similar systems, applies only to boxes that
-open no windows and use no NVIDIA card. With the recommended defaults on a GNOME or KDE desktop
-a box may open windows, so it runs without SELinux confinement.
+open no windows and use no NVIDIA card. A box made with the defaults that aibox proposes opens
+no windows, so it is confined. When you switch windows on for a box, it runs without SELinux
+confinement.
+
+The defaults that aibox proposes open nothing that can be chosen: no windows on your desktop,
+no graphics card, no forwarded ports and no AI agent. You switch on what a box needs, in
+`aibox setup` for every new box or in the menu for one box.
 
 ## What every box can reach
 

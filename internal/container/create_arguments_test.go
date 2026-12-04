@@ -60,10 +60,24 @@ func hostWithoutDesktop() host.Host {
 	}
 }
 
-// recommendedBox is the box a user gets by accepting every default on this host,
-// named "demo", after its ports have been picked.
-func recommendedBox(hostFacts host.Host) box.Box {
-	draft := box.RecommendedDefaults(hostFacts)
+// openDefaults returns defaults with everything switched on that the host offers
+// safely: windows on a desktop that keeps programs apart, the graphics card, and
+// three ports. The tests use it for a box that has every feature, because the
+// recommended defaults switch all of them off.
+func openDefaults(hostFacts host.Host) box.Box {
+	defaults := box.RecommendedDefaults(hostFacts)
+	if hostFacts.HasWayland() && hostFacts.WaylandProtection() != host.WaylandProtectsNothing {
+		defaults.Display = box.DisplayWayland
+	}
+	defaults.GPU = hostFacts.HasGPU()
+	defaults.PortCount = 3
+	return defaults
+}
+
+// openBox is a box with every feature switched on that this host offers safely
+// (see openDefaults), named "demo", after its ports have been picked.
+func openBox(hostFacts host.Host) box.Box {
+	draft := openDefaults(hostFacts)
 	draft.Name = "demo"
 	draft.FirstPort = 20000
 	return box.Resolve(draft, hostFacts)
@@ -71,7 +85,7 @@ func recommendedBox(hostFacts host.Host) box.Box {
 
 // minimalBox has every optional feature turned off.
 func minimalBox(hostFacts host.Host) box.Box {
-	resolvedBox := recommendedBox(hostFacts)
+	resolvedBox := openBox(hostFacts)
 	resolvedBox.Systemd = false
 	resolvedBox.Display = box.DisplayOff
 	resolvedBox.GPU = false
@@ -81,7 +95,7 @@ func minimalBox(hostFacts host.Host) box.Box {
 }
 
 func TestCreateArgumentsMatchGoldenFiles(t *testing.T) {
-	x11Box := recommendedBox(x11Host())
+	x11Box := openBox(x11Host())
 	x11Box.Display = box.DisplayX11
 
 	cases := []struct {
@@ -90,10 +104,10 @@ func TestCreateArgumentsMatchGoldenFiles(t *testing.T) {
 		box        box.Box
 		host       host.Host
 	}{
-		{"the recommended box on a Wayland host", "recommended-box-on-wayland-host.txt", recommendedBox(waylandHost()), waylandHost()},
+		{"the open box on a Wayland host", "open-box-on-wayland-host.txt", openBox(waylandHost()), waylandHost()},
 		{"a box with display x11 on an X11 host", "x11-box-on-x11-host.txt", x11Box, x11Host()},
 		{"a minimal box", "minimal-box.txt", minimalBox(waylandHost()), waylandHost()},
-		{"the recommended box on an NVIDIA host", "recommended-box-on-nvidia-host.txt", recommendedBox(nvidiaHost()), nvidiaHost()},
+		{"the open box on an NVIDIA host", "open-box-on-nvidia-host.txt", openBox(nvidiaHost()), nvidiaHost()},
 	}
 
 	for _, testCase := range cases {
@@ -134,16 +148,16 @@ func compareWithGoldenFile(t *testing.T, fileName, got string) {
 }
 
 func TestCreateArgumentsEdgeCases(t *testing.T) {
-	singlePortBox := recommendedBox(waylandHost())
+	singlePortBox := openBox(waylandHost())
 	singlePortBox.PortCount = 1
 
-	portsNotPickedBox := recommendedBox(waylandHost())
+	portsNotPickedBox := openBox(waylandHost())
 	portsNotPickedBox.FirstPort = 0
 
-	waylandAndX11Box := recommendedBox(waylandHost())
+	waylandAndX11Box := openBox(waylandHost())
 	waylandAndX11Box.Display = box.DisplayWaylandAndX11
 
-	x11OnlyBox := recommendedBox(waylandHost())
+	x11OnlyBox := openBox(waylandHost())
 	x11OnlyBox.Display = box.DisplayX11
 
 	gpuOnlyBox := minimalBox(nvidiaHost())
@@ -158,7 +172,7 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 	renderGPUOnlyBox := minimalBox(waylandHost())
 	renderGPUOnlyBox.GPU = true
 
-	mostPortsBox := recommendedBox(waylandHost())
+	mostPortsBox := openBox(waylandHost())
 	mostPortsBox.PortCount = box.MaximumPortCount
 
 	spacesInFolderBox := minimalBox(waylandHost())
@@ -185,13 +199,13 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 		},
 		{
 			name:   "shares no socket and keeps SELinux when the display is wanted but the host has none",
-			box:    recommendedBox(waylandHost()),
+			box:    openBox(waylandHost()),
 			host:   hostWithoutDesktop(),
 			absent: []string{"--volume=/run/user", "--volume=/tmp", "--env=WAYLAND_DISPLAY", "--env=DISPLAY", "--env=XAUTHORITY", "--security-opt", "--shm-size", "--device"},
 		},
 		{
 			name:    "publishes the ports on the IPv4 localhost only",
-			box:     recommendedBox(waylandHost()),
+			box:     openBox(waylandHost()),
 			host:    waylandHost(),
 			present: []string{"--publish=127.0.0.1:20000-20002:20000-20002"},
 			absent:  []string{"--publish=[::1]"},
@@ -219,7 +233,7 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 		},
 		{
 			name:    "turns the SELinux label off once when the display and NVIDIA both need it",
-			box:     recommendedBox(nvidiaHost()),
+			box:     openBox(nvidiaHost()),
 			host:    nvidiaHost(),
 			present: []string{"--security-opt=label=disable", "--device=/dev/dri/renderD128", "--device=nvidia.com/gpu=all"},
 		},
@@ -232,14 +246,14 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 		},
 		{
 			name:    "passes only the render devices when the NVIDIA Container Toolkit is not set up",
-			box:     recommendedBox(hostWithoutToolkit),
+			box:     openBox(hostWithoutToolkit),
 			host:    hostWithoutToolkit,
 			present: []string{"--device=/dev/dri/renderD128"},
 			absent:  []string{"--device=nvidia.com"},
 		},
 		{
 			name:   "ignores a CDI specification left behind when the NVIDIA driver is gone",
-			box:    recommendedBox(hostWithStaleToolkitFile),
+			box:    openBox(hostWithStaleToolkitFile),
 			host:   hostWithStaleToolkitFile,
 			absent: []string{"--device=nvidia.com"},
 		},
@@ -251,7 +265,7 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 		},
 		{
 			name:    "leaves the X11 socket of a Wayland desktop alone when only wayland is wanted",
-			box:     recommendedBox(waylandHost()),
+			box:     openBox(waylandHost()),
 			host:    waylandHost(),
 			present: []string{"--volume=/run/user/1000/wayland-0:/run/aibox/wayland-0"},
 			absent:  []string{"--volume=/tmp", "--env=DISPLAY"},
@@ -344,7 +358,7 @@ func TestCreateArgumentsShareNothingBeyondWhatTheBoxAsksFor(t *testing.T) {
 		for _, display := range displays {
 			for _, gpu := range []bool{false, true} {
 				hostFacts := onHost.host
-				resolvedBox := recommendedBox(hostFacts)
+				resolvedBox := openBox(hostFacts)
 				resolvedBox.Display = display
 				resolvedBox.GPU = gpu
 
@@ -442,7 +456,7 @@ func problemWithFlag(flagName, value string, resolvedBox box.Box, hostFacts host
 }
 
 func TestCreateArgumentsAreFlagsFollowedByTheImage(t *testing.T) {
-	arguments := CreateArguments(recommendedBox(waylandHost()), waylandHost())
+	arguments := CreateArguments(openBox(waylandHost()), waylandHost())
 
 	// The word "create" is added by podman.Client.CreateContainer, not here.
 	flags, last := arguments[:len(arguments)-1], arguments[len(arguments)-1]

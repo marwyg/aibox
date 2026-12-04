@@ -22,9 +22,23 @@ func testHost() host.Host {
 	}
 }
 
+// openDefaults returns defaults with everything switched on that the host offers
+// safely: windows on a desktop that keeps programs apart, the graphics card, and
+// three ports. The tests use it for a box that has every feature, because the
+// recommended defaults switch all of them off.
+func openDefaults(hostFacts host.Host) Box {
+	defaults := RecommendedDefaults(hostFacts)
+	if hostFacts.HasWayland() && hostFacts.WaylandProtection() != host.WaylandProtectsNothing {
+		defaults.Display = DisplayWayland
+	}
+	defaults.GPU = hostFacts.HasGPU()
+	defaults.PortCount = 3
+	return defaults
+}
+
 // validBox is a resolved box that passes validation. Tests change one field of it.
 func validBox() Box {
-	draft := RecommendedDefaults(testHost())
+	draft := openDefaults(testHost())
 	draft.Name = "webshop"
 	return Resolve(draft, testHost())
 }
@@ -75,19 +89,31 @@ func TestRecommendedDefaultsInstallNoAgent(t *testing.T) {
 	}
 }
 
-func TestRecommendedDefaultsFollowTheHost(t *testing.T) {
-	onWayland := RecommendedDefaults(testHost())
-	if onWayland.Display != DisplayWayland || !onWayland.GPU {
-		t.Errorf("on a Wayland host with a GPU: got display %q, gpu %v", onWayland.Display, onWayland.GPU)
+func TestRecommendedDefaultsOpenNothing(t *testing.T) {
+	// A box made by just confirming is the most closed box aibox can make,
+	// whatever the host could offer.
+	for name, hostFacts := range map[string]host.Host{
+		"GNOME on Wayland with a graphics card": testHost(),
+		"KDE on Wayland":                        {Desktop: "KDE", WaylandSocket: "/run/user/1000/wayland-0"},
+		"Sway":                                  {Desktop: "sway", WaylandSocket: "/run/user/1000/wayland-1"},
+		"an X11 desktop":                        {X11Socket: "/tmp/.X11-unix/X0", X11Display: ":0"},
+		"an NVIDIA card":                        {NvidiaDriverLoaded: true, NvidiaContainerToolkitReady: true},
+		"a host about which nothing is known":   {},
+	} {
+		defaults := RecommendedDefaults(hostFacts)
+
+		if defaults.Display != DisplayOff || defaults.GPU || defaults.PortCount != 0 || defaults.Agents != nil {
+			t.Errorf("%s: got display %q, graphics card %v, %d ports, agents %v; want everything off",
+				name, defaults.Display, defaults.GPU, defaults.PortCount, defaults.Agents)
+		}
+		// The defaults are a draft: no name, no picked ports, and a shared
+		// folder that still depends on the name of the box.
+		if defaults.Name != "" || defaults.FirstPort != 0 || !strings.Contains(defaults.SharedFolder, NamePlaceholder) {
+			t.Errorf("%s: the defaults are not a draft: %+v", name, defaults)
+		}
 	}
 
-	// On X11, programs can observe each other, so sharing the display is not recommended.
-	onX11 := RecommendedDefaults(host.Host{X11Socket: "/tmp/.X11-unix/X0", X11Display: ":0"})
-	if onX11.Display != DisplayOff || onX11.GPU {
-		t.Errorf("on an X11 host without a GPU: got display %q, gpu %v", onX11.Display, onX11.GPU)
-	}
-
-	if err := ValidateDefaults(onWayland, testHost()); err != nil {
+	if err := ValidateDefaults(RecommendedDefaults(testHost()), testHost()); err != nil {
 		t.Errorf("the recommended defaults must be valid, got: %v", err)
 	}
 }
@@ -115,69 +141,6 @@ func TestResolveKeepsExplicitValues(t *testing.T) {
 
 	if resolvedBox.User != "dev" || resolvedBox.SharedFolder != "/data/projects/webshop" {
 		t.Errorf("got user %q and shared folder %q", resolvedBox.User, resolvedBox.SharedFolder)
-	}
-}
-
-func TestRecommendedDefaultsShareAsLittleAsTheHostAllows(t *testing.T) {
-	tests := []struct {
-		name        string
-		host        host.Host
-		wantDisplay Display
-		wantGPU     bool
-	}{
-		{
-			name: "shares only Wayland when the desktop also runs an X11 server",
-			host: host.Host{
-				Desktop:       "GNOME",
-				WaylandSocket: "/run/user/1000/wayland-0",
-				X11Socket:     "/tmp/.X11-unix/X0",
-				X11Display:    ":0",
-			},
-			wantDisplay: DisplayWayland,
-			wantGPU:     false,
-		},
-		{
-			name: "shares Wayland on KDE, which keeps windows and keystrokes apart",
-			host: host.Host{Desktop: "KDE", WaylandSocket: "/run/user/1000/wayland-0"},
-
-			wantDisplay: DisplayWayland,
-			wantGPU:     false,
-		},
-		{
-			name: "shares no display on a Wayland desktop that lets programs watch each other",
-			host: host.Host{Desktop: "sway", WaylandSocket: "/run/user/1000/wayland-1"},
-
-			wantDisplay: DisplayOff,
-			wantGPU:     false,
-		},
-		{
-			name: "shares no display on a Wayland desktop that aibox does not know",
-			host: host.Host{Desktop: "SomethingNew", WaylandSocket: "/run/user/1000/wayland-0"},
-
-			wantDisplay: DisplayOff,
-			wantGPU:     false,
-		},
-		{
-			name:        "shares no display and no GPU on a host about which nothing is known",
-			host:        host.Host{},
-			wantDisplay: DisplayOff,
-			wantGPU:     false,
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			defaults := RecommendedDefaults(test.host)
-
-			if defaults.Display != test.wantDisplay || defaults.GPU != test.wantGPU {
-				t.Errorf("got display %q and gpu %v, want %q and %v",
-					defaults.Display, defaults.GPU, test.wantDisplay, test.wantGPU)
-			}
-			// The defaults are a draft: no name, no picked ports, and a shared
-			// folder that still depends on the name of the box.
-			if defaults.Name != "" || defaults.FirstPort != 0 || !strings.Contains(defaults.SharedFolder, NamePlaceholder) {
-				t.Errorf("the defaults are not a draft: %+v", defaults)
-			}
-		})
 	}
 }
 
@@ -371,7 +334,7 @@ func TestProblemsListsOneMessagePerProblemAndValidateJoinsThem(t *testing.T) {
 }
 
 func TestDefaultsProblemsListsOneMessagePerProblem(t *testing.T) {
-	defaults := RecommendedDefaults(testHost())
+	defaults := openDefaults(testHost())
 	defaults.User = "ROOT!"
 	defaults.SharedFolder = "~/projects"
 
@@ -407,7 +370,7 @@ func TestValidateDefaultsChecksUserAndSharedFolder(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			defaults := RecommendedDefaults(testHost())
+			defaults := openDefaults(testHost())
 			test.change(&defaults)
 
 			err := ValidateDefaults(defaults, testHost())

@@ -176,16 +176,16 @@ func (box Box) Features() distro.Features {
 	}
 }
 
-// RecommendedDefaults returns the draft that `aibox setup` starts from. The values
-// depend on the host: sharing the display is only recommended on a Wayland desktop
-// that keeps programs from observing each other.
-func RecommendedDefaults(hostFacts host.Host) Box {
+// RecommendedDefaults returns the draft that `aibox setup` starts from.
+//
+// Everything that opens a box up is off: no windows on the desktop, no graphics
+// card, no forwarded ports, no AI agent. A box made by just confirming is then
+// the most closed box aibox can make, which is what a user expects of a program
+// whose promise is isolation, and all that an agent in a terminal needs. Whoever
+// wants more switches it on in the menu, where each setting says what it opens.
+// The host therefore no longer changes what is recommended.
+func RecommendedDefaults(host.Host) Box {
 	distribution := distro.Default()
-
-	display := DisplayOff
-	if hostFacts.HasWayland() && hostFacts.WaylandProtection() != host.WaylandProtectsNothing {
-		display = DisplayWayland
-	}
 
 	return Box{
 		Distribution: distribution.Name(),
@@ -197,9 +197,9 @@ func RecommendedDefaults(hostFacts host.Host) Box {
 		Agents:       nil,
 		User:         "",
 		SharedFolder: "~/aibox/" + NamePlaceholder,
-		Display:      display,
-		GPU:          hostFacts.HasGPU(),
-		PortCount:    3,
+		Display:      DisplayOff,
+		GPU:          false,
+		PortCount:    0,
 	}
 }
 

@@ -34,6 +34,8 @@ RUN dnf install -y \
         bzip2 \
         ca-certificates \
         curl \
+        default-fonts-core-mono \
+        default-fonts-core-sans \
         diffutils \
         dnf5-plugins \
         fd-find \
@@ -45,6 +47,7 @@ RUN dnf install -y \
         git \
         glibc-langpack-en \
         gnupg2 \
+        google-noto-color-emoji-fonts \
         gzip \
         hostname \
         htop \
@@ -85,6 +88,7 @@ RUN dnf install -y \
         vulkan-loader \
         wget2-wget \
         which \
+        xdg-utils \
         xz \
         zip \
         zstd \

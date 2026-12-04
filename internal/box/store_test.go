@@ -155,7 +155,7 @@ func TestDeleteBoxRemovesEveryFileOfThatBoxAndNothingElse(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.SaveDefaults(RecommendedDefaults(testHost())); err != nil {
+	if err := store.SaveDefaults(openDefaults(testHost())); err != nil {
 		t.Fatal(err)
 	}
 
@@ -182,7 +182,7 @@ func TestDeleteBoxWithANameThatIsNotABoxNameDeletesNothing(t *testing.T) {
 	if err := store.SaveBox(validBox()); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveDefaults(RecommendedDefaults(testHost())); err != nil {
+	if err := store.SaveDefaults(openDefaults(testHost())); err != nil {
 		t.Fatal(err)
 	}
 
@@ -289,7 +289,7 @@ func TestDefaultsRoundTrip(t *testing.T) {
 		t.Fatalf("before setup: found=%v, err=%v", found, err)
 	}
 
-	saved := RecommendedDefaults(testHost())
+	saved := openDefaults(testHost())
 	if err := store.SaveDefaults(saved); err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestReadSettingsFileKeepsTheStartingValuesForMissingSettings(t *testing.T) 
 	if err := os.WriteFile(path, []byte("release = \"43\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	startingValues := RecommendedDefaults(testHost())
+	startingValues := openDefaults(testHost())
 
 	got, err := ReadSettingsFile(path, startingValues)
 	if err != nil {
