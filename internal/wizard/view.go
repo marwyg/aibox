@@ -36,12 +36,16 @@ func (menu model) menuView() string {
 	actions := menuRow(menu.highlighted == menu.confirmRow(), texts.confirmLabel) + "\n" +
 		menuRow(menu.highlighted == menu.cancelRow(), "Cancel")
 
+	hints := keyHints(width, "↑/↓ move", "enter open", "esc cancel")
+	if menu.askingToDiscard {
+		hints = keyHints(width, "y leave without saving", "any other key go back")
+	}
 	return menu.screen.page(
 		header,
 		menu.settingRows(width),
 		menu.panel(width),
 		actions,
-		keyHints(width, "↑/↓ move", "enter open", "esc cancel"),
+		hints,
 	)
 }
 
@@ -90,7 +94,12 @@ func (menu model) panel(width int) string {
 	}
 	everyPanel = append(everyPanel, menu.actionPanel(menu.confirmRow(), width), menu.actionPanel(menu.cancelRow(), width))
 
-	return withHeightOfTallest(everyPanel[menu.highlighted], everyPanel)
+	shown := everyPanel[menu.highlighted]
+	if menu.askingToDiscard {
+		// The question takes the place of the explanation, so nothing moves.
+		shown = renderProblems("Leave the menu?", []string{"the settings you changed here will be lost"}, width)
+	}
+	return withHeightOfTallest(shown, append(everyPanel, shown))
 }
 
 // settingPanel explains a setting: what it does and what its current value means

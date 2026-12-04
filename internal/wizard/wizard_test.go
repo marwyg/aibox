@@ -461,6 +461,55 @@ func TestTheConfirmActionSaysThatEveryBoxHasNetworkAccess(t *testing.T) {
 	}
 }
 
+func TestEscAsksBeforeItThrowsChangesAway(t *testing.T) {
+	for _, leaveKey := range []string{"esc", "q"} {
+		session := start(t, createOptions())
+		// The user changes a setting: the box gets no graphics card.
+		session.open("Graphics card (GPU)")
+		session.press("down", "enter")
+		if session.model.draft.GPU {
+			t.Fatal("the test did not change the setting")
+		}
+
+		// One key too many must not lose the change.
+		session.press(leaveKey)
+		if session.model.finished {
+			t.Fatalf("%s closed the menu and threw the changes away without asking", leaveKey)
+		}
+		session.expectText("Leave the menu?", "The settings you changed here will be lost", "y leave without saving")
+		if height := len(session.lines()); height > 24 {
+			t.Errorf("the screen with the question is %d lines high", height)
+		}
+
+		// Any other key goes back, and the change is still there.
+		session.press("down")
+		if session.model.finished || session.model.draft.GPU {
+			t.Fatalf("after going back: finished=%v, graphics card=%v", session.model.finished, session.model.draft.GPU)
+		}
+		session.expectNoText("Leave the menu?")
+
+		// Asked again, "y" leaves without saving.
+		session.press(leaveKey, "y")
+		if !session.model.finished || session.model.confirmed {
+			t.Errorf("after %s and y: finished=%v confirmed=%v, want true and false", leaveKey, session.model.finished, session.model.confirmed)
+		}
+	}
+}
+
+func TestEscLeavesAtOnceWhenNothingWasChanged(t *testing.T) {
+	session := start(t, createOptions())
+	// Opening an editor and leaving it with esc changes nothing.
+	session.open("Shared folder")
+	session.press("esc")
+
+	session.press("esc")
+
+	if !session.model.finished || session.model.confirmed {
+		t.Errorf("finished=%v confirmed=%v, want true and false: there is nothing to ask about",
+			session.model.finished, session.model.confirmed)
+	}
+}
+
 func TestSaveAndRebuildWarnsThatARunningBoxIsStopped(t *testing.T) {
 	running := editOptions()
 	running.BoxIsRunning = true

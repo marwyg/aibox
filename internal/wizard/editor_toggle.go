@@ -16,6 +16,12 @@ type toggleEditor struct {
 	hostFacts   host.Host
 	toggles     []toggle
 	highlighted int // index into toggles
+
+	// changed says that the user ticked or unticked something since the list opened.
+	changed bool
+	// hintShown says that the list has just told the user that enter ticks
+	// nothing (see update). The next enter accepts the list as it is.
+	hintShown bool
 }
 
 func newToggleEditor(opened setting, draft box.Box, hostFacts host.Host) toggleEditor {
@@ -32,6 +38,15 @@ func (shownEditor toggleEditor) update(message tea.Msg, draft *box.Box) (editor,
 	case "esc":
 		return nil, nil
 	case "enter":
+		// In every other list of the menu, enter takes the highlighted entry.
+		// Here it accepts the ticks, so "move to an agent, press enter" leaves
+		// the box without that agent, and the user finds out inside the box.
+		// aibox does not tick the entry itself: accepting a list one only looked
+		// at must not install a program. It says once what enter does.
+		if shownEditor.nothingTickedYet() && !shownEditor.hintShown {
+			shownEditor.hintShown = true
+			return shownEditor, nil
+		}
 		var ticked []string
 		for _, item := range shownEditor.toggles {
 			if item.ticked {
@@ -44,6 +59,7 @@ func (shownEditor toggleEditor) update(message tea.Msg, draft *box.Box) (editor,
 	if toggleCount == 0 {
 		return shownEditor, nil
 	}
+	shownEditor.hintShown = false
 	switch key.String() {
 	case "up", "k":
 		shownEditor.highlighted = (shownEditor.highlighted + toggleCount - 1) % toggleCount
@@ -57,10 +73,26 @@ func (shownEditor toggleEditor) update(message tea.Msg, draft *box.Box) (editor,
 		// An item that cannot be used can only be unticked.
 		if highlighted.ticked || highlighted.note == "" {
 			highlighted.ticked = !highlighted.ticked
+			shownEditor.changed = true
 		}
 		shownEditor.toggles = toggles
 	}
 	return shownEditor, nil
+}
+
+// nothingTickedYet reports whether the list is as empty as it was opened: no
+// item is ticked and the user has not touched a tick. A user who unticked the
+// last item meant to, and needs no hint.
+func (shownEditor toggleEditor) nothingTickedYet() bool {
+	if shownEditor.changed || len(shownEditor.toggles) == 0 {
+		return false
+	}
+	for _, item := range shownEditor.toggles {
+		if item.ticked {
+			return false
+		}
+	}
+	return true
 }
 
 func (shownEditor toggleEditor) view(window screen) string {
@@ -95,7 +127,21 @@ func (shownEditor toggleEditor) view(window screen) string {
 		titleStyle.Render(shownEditor.setting.title),
 		shownEditor.setting.explanation(shownEditor.hostFacts).render(width),
 		strings.Join(rows, "\n"),
-		withHeightOfTallest(everyPanel[shownEditor.highlighted], everyPanel),
+		// The hint counts as a panel too, in case it is the tallest.
+		withHeightOfTallest(shownEditor.shownPanel(everyPanel, width), append(everyPanel, shownEditor.shownPanel(everyPanel, width))),
 		keyHints(width, "↑/↓ move", "space tick or untick", "enter accept", "esc back without change"),
 	)
+}
+
+// shownPanel returns the explanation of the highlighted item, or in its place the
+// hint that enter ticks nothing.
+func (shownEditor toggleEditor) shownPanel(everyPanel []string, width int) string {
+	if !shownEditor.hintShown {
+		return everyPanel[shownEditor.highlighted]
+	}
+	highlighted := shownEditor.toggles[shownEditor.highlighted]
+	return renderProblems("Nothing is ticked.", []string{
+		"press space to tick " + highlighted.label,
+		"press enter again to go on with nothing ticked",
+	}, width)
 }

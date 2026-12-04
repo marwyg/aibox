@@ -1,6 +1,8 @@
 package wizard
 
 import (
+	"reflect"
+
 	tea "charm.land/bubbletea/v2"
 
 	"aibox/internal/box"
@@ -24,6 +26,10 @@ type model struct {
 	editor editor
 
 	screen screen
+
+	// askingToDiscard is true while the main menu asks whether the changes made
+	// so far may be thrown away (see updateMenu).
+	askingToDiscard bool
 
 	// confirmed says how the wizard ended: true when the user confirmed a draft
 	// without problems, false when they cancelled. Run returns it.
@@ -80,6 +86,15 @@ func (menu model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 // updateMenu handles a key press on the main menu.
 func (menu model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if menu.askingToDiscard {
+		menu.askingToDiscard = false
+		if key.String() == "y" {
+			return menu.cancel()
+		}
+		// Every other key means "no": the user gets back to where they were.
+		return menu, nil
+	}
+
 	rowCount := len(menu.settings) + 2
 	switch key.String() {
 	case "up", "k":
@@ -91,9 +106,21 @@ func (menu model) updateMenu(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		return menu.activateHighlightedRow()
 	case "esc", "q":
+		// In every editor esc means "one step back, nothing lost". Here a step
+		// back leaves the menu, so esc is easily pressed once too often. What
+		// the user changed is not thrown away without a question.
+		if menu.hasChanges() {
+			menu.askingToDiscard = true
+			return menu, nil
+		}
 		return menu.cancel()
 	}
 	return menu, nil
+}
+
+// hasChanges reports whether the user changed anything since the menu opened.
+func (menu model) hasChanges() bool {
+	return !reflect.DeepEqual(menu.draft, menu.options.Draft)
 }
 
 // confirmRow and cancelRow are the rows of the two actions below the settings.

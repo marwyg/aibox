@@ -417,6 +417,69 @@ func TestAgentsAreTickedInTheirOwnEditor(t *testing.T) {
 	session.expectText("AI agents Claude Code, OpenCode")
 }
 
+func TestEnterOnAnAgentWithNothingTickedSaysWhatEnterDoes(t *testing.T) {
+	session := start(t, createOptions())
+	session.open("AI agents")
+
+	// What a user does who knows the other lists of the menu: move to the
+	// entry and press enter. That would leave the box without the agent.
+	session.press("down", "enter")
+
+	if session.model.editor == nil {
+		t.Fatal("the list closed with nothing ticked, and without a word")
+	}
+	session.expectText("Nothing is ticked.", "Press space to tick Claude Code", "Press enter again to go on with nothing ticked")
+	if height := len(session.lines()); height > 24 {
+		t.Errorf("the screen with the hint is %d lines high", height)
+	}
+	if session.model.draft.Agents != nil {
+		t.Errorf("aibox ticked %v itself; choosing an agent must stay the user's act", session.model.draft.Agents)
+	}
+
+	// space does what the hint says.
+	session.press("space", "enter")
+	if want := []string{"claude-code"}; !slices.Equal(session.model.draft.Agents, want) {
+		t.Errorf("got agents %v, want %v", session.model.draft.Agents, want)
+	}
+}
+
+func TestEnterTwiceAcceptsAListWithNothingTicked(t *testing.T) {
+	session := start(t, createOptions())
+	session.open("AI agents")
+
+	session.press("enter", "enter")
+
+	if session.model.editor != nil || session.model.draft.Agents != nil {
+		t.Errorf("editor open: %v, agents: %v; want the list closed with no agent", session.model.editor != nil, session.model.draft.Agents)
+	}
+}
+
+func TestTheHintAboutEnterDoesNotGetInTheWay(t *testing.T) {
+	// A user who unticked the last agent meant to: no hint.
+	options := createOptions()
+	options.Draft.Agents = []string{"opencode"}
+	session := start(t, options)
+	session.open("AI agents")
+	session.press("down", "down", "space", "enter")
+	if session.model.editor != nil {
+		t.Error("the list stayed open after its last agent was unticked on purpose")
+	}
+
+	// A list with a ticked agent is accepted at once.
+	session = start(t, options)
+	session.open("AI agents")
+	session.press("enter")
+	if session.model.editor != nil {
+		t.Error("the list stayed open although an agent is ticked")
+	}
+
+	// Moving on after the hint takes it away again.
+	session = start(t, createOptions())
+	session.open("AI agents")
+	session.press("enter", "down")
+	session.expectNoText("Nothing is ticked.")
+}
+
 func TestUntickingEveryAgentLeavesNoList(t *testing.T) {
 	options := createOptions()
 	options.Draft.Agents = []string{"opencode"}
