@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/container"
-	"aibox/internal/host"
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/host"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 func newDoctorCommand(app *App) *cobra.Command {

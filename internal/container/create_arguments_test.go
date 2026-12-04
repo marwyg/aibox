@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata/ with the current output")

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // testHost is a typical GNOME desktop on Wayland with an AMD or Intel GPU.
@@ -234,7 +234,7 @@ func TestValidateSharedFolder(t *testing.T) {
 		{"accepts a folder in the home directory", "/home/anna/aibox/webshop", true},
 		{"accepts a folder on another disk", "/data/projects/webshop", true},
 		{"accepts a folder below /mnt", "/mnt/work/webshop", true},
-		{"refuses a relative path", "aibox/webshop", false},
+		{"refuses a relative path", "github.com/marwyg/aibox/webshop", false},
 		{"refuses a path with a colon", "/home/anna/aibox/web:shop", false},
 		{"refuses an unresolved draft path", "~/aibox/webshop", false},
 		{"refuses the home directory", "/home/anna", false},

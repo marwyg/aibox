@@ -21,8 +21,8 @@ import (
 	"strconv"
 	"strings"
 
-	"aibox/internal/distro"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // Box holds every setting of one box.

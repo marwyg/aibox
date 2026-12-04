@@ -11,10 +11,10 @@ import (
 	"slices"
 	"strings"
 
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/distro"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // Generate returns the text of the Containerfile for the given box. The box must

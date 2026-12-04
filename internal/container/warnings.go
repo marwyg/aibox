@@ -1,8 +1,8 @@
 package container
 
 import (
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // NvidiaToolkitSetupCommands are the commands that make an NVIDIA graphics card

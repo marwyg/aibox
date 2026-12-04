@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"aibox/internal/plaintext"
+	"github.com/marwyg/aibox/internal/plaintext"
 )
 
 // ProgramVariable is the environment variable that names the podman program to

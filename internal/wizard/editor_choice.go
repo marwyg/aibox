@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // choiceEditor lets the user pick one of the choices of a setting. Below the list

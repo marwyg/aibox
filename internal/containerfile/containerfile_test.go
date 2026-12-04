@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // update is set by `make update-golden`, which runs the tests of this package

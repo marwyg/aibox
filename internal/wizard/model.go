@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"aibox/internal/box"
+	"github.com/marwyg/aibox/internal/box"
 )
 
 // model is the state of the settings menu. It is a Bubble Tea model: Update

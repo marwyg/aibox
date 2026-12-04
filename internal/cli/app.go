@@ -25,13 +25,13 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
-	"aibox/internal/activitylog"
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/host"
-	"aibox/internal/picker"
-	"aibox/internal/podman"
-	"aibox/internal/wizard"
+	"github.com/marwyg/aibox/internal/activitylog"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
+	"github.com/marwyg/aibox/internal/picker"
+	"github.com/marwyg/aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/wizard"
 )
 
 // App holds what the commands work with. The real program fills it with the real

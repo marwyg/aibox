@@ -1,8 +1,8 @@
 package container
 
 import (
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // This file holds, in one place, the sentences that tell the user what a program

@@ -8,8 +8,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/box"
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 // deleteOptions are the flags of `aibox delete`.

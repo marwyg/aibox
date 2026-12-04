@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/box"
-	"aibox/internal/container"
-	"aibox/internal/podman"
-	"aibox/internal/xauthority"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/xauthority"
 )
 
 func newStartCommand(app *App) *cobra.Command {

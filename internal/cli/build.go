@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"aibox/internal/box"
-	"aibox/internal/container"
-	"aibox/internal/containerfile"
-	"aibox/internal/distro"
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/containerfile"
+	"github.com/marwyg/aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 // buildMode says whether an image build may reuse the results of earlier builds.

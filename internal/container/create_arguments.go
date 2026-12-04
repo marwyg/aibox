@@ -12,8 +12,8 @@
 package container
 
 import (
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // waylandSocketInBox is where the host's Wayland socket appears inside the box.

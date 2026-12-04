@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/distro"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {

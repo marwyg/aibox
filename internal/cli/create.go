@@ -6,9 +6,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/box"
-	"aibox/internal/podman"
-	"aibox/internal/wizard"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/wizard"
 )
 
 // createOptions are the arguments and flags of `aibox create`.

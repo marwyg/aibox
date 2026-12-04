@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 func newStopCommand(app *App) *cobra.Command {

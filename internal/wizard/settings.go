@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/container"
-	"aibox/internal/distro"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // A setting is one line of the main menu. This file declares every setting once;

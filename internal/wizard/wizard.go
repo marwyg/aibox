@@ -22,10 +22,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/container"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // Mode says what the wizard is used for. It decides which settings are shown and

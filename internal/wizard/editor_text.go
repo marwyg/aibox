@@ -6,7 +6,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"aibox/internal/box"
+	"github.com/marwyg/aibox/internal/box"
 )
 
 // textEditor lets the user type one line of text, such as a name or a number.

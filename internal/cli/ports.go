@@ -3,8 +3,8 @@ package cli
 import (
 	"slices"
 
-	"aibox/internal/box"
-	"aibox/internal/ports"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/ports"
 )
 
 // pickPorts chooses the forwarded ports of a box: the lowest free block of ports

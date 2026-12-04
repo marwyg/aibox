@@ -7,8 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"aibox/internal/box"
-	"aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/distro"
 )
 
 func TestChoiceEditorTogglesSystemd(t *testing.T) {

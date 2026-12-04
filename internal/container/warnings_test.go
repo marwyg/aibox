@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 func TestWarnings(t *testing.T) {

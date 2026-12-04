@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"aibox/internal/box"
+	"github.com/marwyg/aibox/internal/box"
 )
 
 // ContainerState says whether a container exists and whether it is running.

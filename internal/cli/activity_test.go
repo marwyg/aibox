@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"aibox/internal/box"
-	"aibox/internal/podman"
-	"aibox/internal/wizard"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/wizard"
 )
 
 func TestTheActivityLogRecordsACommandFromStartToEnd(t *testing.T) {

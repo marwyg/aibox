@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strings"
 
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 // installAgents installs the AI agents of a running box that are not installed

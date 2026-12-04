@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"aibox/internal/box"
+	"github.com/marwyg/aibox/internal/box"
 )
 
 func TestMenuListsEverySettingWithItsValue(t *testing.T) {

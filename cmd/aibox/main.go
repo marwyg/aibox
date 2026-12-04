@@ -6,15 +6,15 @@ import (
 	"os"
 	"os/signal"
 
-	"aibox/internal/activitylog"
-	"aibox/internal/agents"
-	"aibox/internal/box"
-	"aibox/internal/cli"
-	"aibox/internal/host"
-	"aibox/internal/picker"
-	"aibox/internal/podman"
-	"aibox/internal/ports"
-	"aibox/internal/wizard"
+	"github.com/marwyg/aibox/internal/activitylog"
+	"github.com/marwyg/aibox/internal/agents"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/cli"
+	"github.com/marwyg/aibox/internal/host"
+	"github.com/marwyg/aibox/internal/picker"
+	"github.com/marwyg/aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/ports"
+	"github.com/marwyg/aibox/internal/wizard"
 )
 
 func main() {

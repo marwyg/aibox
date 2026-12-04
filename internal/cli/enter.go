@@ -3,7 +3,7 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 func newEnterCommand(app *App) *cobra.Command {

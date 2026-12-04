@@ -1,8 +1,8 @@
 package container
 
 import (
-	"aibox/internal/box"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // sharing says which parts of the host a box really gets. A setting of the box

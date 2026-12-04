@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/box"
-	"aibox/internal/wizard"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/wizard"
 )
 
 func newSetupCommand(app *App) *cobra.Command {

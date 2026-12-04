@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"aibox/internal/distro"
-	"aibox/internal/host"
+	"github.com/marwyg/aibox/internal/distro"
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // Limits for forwarded ports. Ports below 1024 need root on the host. These are

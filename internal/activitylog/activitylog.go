@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"aibox/internal/plaintext"
+	"github.com/marwyg/aibox/internal/plaintext"
 )
 
 // MaximumSize is the size in bytes from which the log is started afresh. The

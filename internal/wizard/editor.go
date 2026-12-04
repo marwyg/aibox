@@ -3,7 +3,7 @@ package wizard
 import (
 	tea "charm.land/bubbletea/v2"
 
-	"aibox/internal/box"
+	"github.com/marwyg/aibox/internal/box"
 )
 
 // An editor is the screen that changes one setting. There are four of them: one

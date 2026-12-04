@@ -3,7 +3,7 @@ package wizard
 import (
 	"slices"
 
-	"aibox/internal/box"
+	"github.com/marwyg/aibox/internal/box"
 )
 
 // problemsOf lists what is wrong with a draft, one problem per entry. The list is

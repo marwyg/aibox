@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"aibox/internal/box"
-	"aibox/internal/picker"
-	"aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/picker"
+	"github.com/marwyg/aibox/internal/podman"
 )
 
 // Version is the version of aibox, shown by `aibox --version`.

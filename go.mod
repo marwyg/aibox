@@ -1,4 +1,4 @@
-module aibox
+module github.com/marwyg/aibox
 
 go 1.26.10
 

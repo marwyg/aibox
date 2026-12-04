@@ -72,7 +72,7 @@ sudo dnf install podman git make golang
 Then:
 
 ```
-git clone <this repository>
+git clone https://github.com/marwyg/aibox.git
 cd aibox
 make build
 install -D bin/aibox ~/.local/bin/aibox

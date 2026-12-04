@@ -11,10 +11,10 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"aibox/internal/box"
-	"aibox/internal/host"
-	"aibox/internal/podman"
-	"aibox/internal/wizard"
+	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/host"
+	"github.com/marwyg/aibox/internal/podman"
+	"github.com/marwyg/aibox/internal/wizard"
 )
 
 // This file connects the commands to the activity log (see package activitylog)
