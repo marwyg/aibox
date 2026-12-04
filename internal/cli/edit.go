@@ -112,14 +112,15 @@ func (app *App) edit(name string) error {
 			err, name, name)
 	}
 
+	app.sayWhatTheBoxCanReach(changedBox)
 	// Building replaces the container, so the box is stopped now, even if it was running.
-	app.sayWrapped("\nBox %q was rebuilt with the new settings. It is stopped now; `aibox enter %s` starts it.",
+	app.say("")
+	app.sayWrapped("Box %q was rebuilt with the new settings. It is stopped now; `aibox enter %s` starts it.",
 		name, name)
 	app.say("Forwarded ports: %s", describePorts(changedBox))
 	if changedBox.SharedFolder != savedBox.SharedFolder {
 		app.say("The previous shared folder %s was left as it is.", savedBox.SharedFolder)
 	}
-	app.sayWhatTheBoxCanReach(changedBox)
 	return nil
 }
 

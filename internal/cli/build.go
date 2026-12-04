@@ -91,13 +91,18 @@ func (app *App) buildImage(savedBox box.Box, mode buildMode) error {
 	if mode == buildFromScratch {
 		app.sayWrapped("Building the image of box %q again. A rebuild downloads every package again, "+
 			"so it takes a few minutes.", savedBox.Name)
-	} else {
+	} else if app.isTheOnlyBox(savedBox.Name) {
 		// Podman keeps the result of every step and reuses it for a later build
 		// whose steps up to there are the same: the base image, the update, and
 		// for boxes with the same settings everything else too.
 		app.sayWrapped("Building the image of box %q. The first build downloads packages and takes a few "+
 			"minutes. Later boxes are built faster, because podman reuses this work; boxes with the "+
 			"same settings take only seconds.", savedBox.Name)
+	} else {
+		// Announcing "a few minutes" for a build that takes a second teaches the
+		// user not to read this line.
+		app.sayWrapped("Building the image of box %q. Podman reuses what earlier builds downloaded, "+
+			"so this is faster than the first build.", savedBox.Name)
 	}
 	app.sayWrapped("The whole output of the build goes to %s", logPath)
 	app.say("")
@@ -165,6 +170,19 @@ func builtWithOtherSettings(savedBox box.Box, found podman.Container) bool {
 func previousSettingsNote(name string) string {
 	return fmt.Sprintf("the settings of box %q were changed after it was built, so it still has its previous "+
 		"settings, also for what it can reach. Run `aibox rebuild %s` to build it with the saved settings.", name, name)
+}
+
+// isTheOnlyBox reports whether no other box is saved. The first build on a
+// computer is then most likely still ahead, with all its downloads.
+func (app *App) isTheOnlyBox(name string) bool {
+	// Boxes that cannot be read are still boxes that were built once.
+	others, unreadable := app.Store.LoadAllBoxes()
+	for _, other := range others {
+		if other.Name != name {
+			return false
+		}
+	}
+	return len(unreadable) == 0
 }
 
 // watchInterrupt is App.WatchInterrupt for an app that may have none.
@@ -334,6 +352,9 @@ func shortened(text string, length int) string {
 // sayWhatTheBoxCanReach tells the user what programs in the box can reach on this
 // computer. It is shown whenever a box was built, so that also a box that was
 // created without the settings menu comes with its security notes.
+//
+// It comes before the lines that say how to go on, so that those are the last
+// thing on the screen.
 func (app *App) sayWhatTheBoxCanReach(builtBox box.Box) {
 	app.say("\nWhat programs in box %q can reach:", builtBox.Name)
 	for _, entry := range container.Summary(builtBox, app.Host) {
@@ -345,4 +366,5 @@ func (app *App) sayWhatTheBoxCanReach(builtBox box.Box) {
 		app.sayListItem(container.SharedFolderLabelNote + " To undo it once the box is deleted: " +
 			"`restorecon -R " + podman.ShellQuoted(builtBox.SharedFolder) + "`")
 	}
+	app.sayWrapped("Each point is explained in the settings menu (`aibox edit %s`) and in docs/SECURITY.md.", builtBox.Name)
 }

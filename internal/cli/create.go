@@ -95,6 +95,8 @@ func (app *App) create(options createOptions) error {
 			err, newBox.Name, newBox.Name, newBox.Name)
 	}
 
+	// What the user needs next comes last, where it stays on the screen.
+	app.sayWhatTheBoxCanReach(newBox)
 	app.say("\nBox %q is ready.", newBox.Name)
 	app.say("  Enter it with:    aibox enter %s", newBox.Name)
 	app.say("  Shared folder:    %s  (inside the box: ~/host-share)", newBox.SharedFolder)
@@ -102,7 +104,6 @@ func (app *App) create(options createOptions) error {
 	if titles := app.agentTitles(newBox); titles != "" {
 		app.say("  AI agents:        %s (installed when the box first starts)", titles)
 	}
-	app.sayWhatTheBoxCanReach(newBox)
 	return nil
 }
 

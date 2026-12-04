@@ -67,6 +67,64 @@ func TestTheFixedExposureSentencesSayWhatMatters(t *testing.T) {
 	}
 }
 
+func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
+	// The summary after a build is a short form of the sentences in the menu. A
+	// short form must not drop the point of the sentence or turn it around.
+	gnome := waylandHost()
+	gnome.SELinuxEnforcing = true
+	kde := waylandHost()
+	kde.Desktop = "KDE"
+	sway := waylandHost()
+	sway.Desktop = "sway"
+
+	withX11 := recommendedBox(gnome)
+	withX11.Display = box.DisplayWaylandAndX11
+	onlyX11 := recommendedBox(x11Host())
+	onlyX11.Display = box.DisplayX11
+
+	for _, check := range []struct {
+		name     string
+		summary  []string
+		wanted   []string
+		unwanted []string
+	}{
+		{"GNOME", Summary(recommendedBox(gnome), gnome), []string{
+			"read, change and delete everything in it", "like a download from a stranger",
+			"Network: the internet and your local network; aibox cannot restrict that yet",
+			"every program on your host computer can reach them, other devices in your network cannot",
+			"use the clipboard while focused; they cannot see other windows or keystrokes",
+			"direct access to the graphics driver",
+			"SELinux: switched off for this box",
+		}, []string{"capture your screen"}},
+		{"KDE Plasma", Summary(recommendedBox(kde), kde), []string{"read the clipboard at any time"}, []string{"while focused"}},
+		{"Sway", Summary(withDisplay(recommendedBox(sway), box.DisplayWayland), sway), []string{"capture your screen and send keystrokes to other programs"}, []string{"cannot see other windows"}},
+		{"Wayland and X11", Summary(withX11, gnome), []string{"Through X11 they can also observe and control programs"}, nil},
+		{"X11 desktop", Summary(onlyX11, x11Host()), []string{"read every keystroke and window, and control other programs"}, []string{"cannot see"}},
+	} {
+		text := strings.Join(check.summary, "\n")
+		for _, want := range check.wanted {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: the summary should say %q:\n%s", check.name, want, text)
+			}
+		}
+		for _, unwanted := range check.unwanted {
+			if strings.Contains(text, unwanted) {
+				t.Errorf("%s: the summary must not say %q:\n%s", check.name, unwanted, text)
+			}
+		}
+		for _, entry := range check.summary {
+			if len(entry) > 230 {
+				t.Errorf("%s: this entry is longer than three lines:\n%s", check.name, entry)
+			}
+		}
+	}
+}
+
+func withDisplay(changed box.Box, display box.Display) box.Box {
+	changed.Display = display
+	return changed
+}
+
 func TestGPUExposureMentionsSELinuxOnlyForNvidia(t *testing.T) {
 	if strings.Contains(GPUExposure(waylandHost()), "SELinux") {
 		t.Error("render devices do not need SELinux switched off")

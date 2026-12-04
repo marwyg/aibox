@@ -83,9 +83,10 @@ func (app *App) rebuild(name string, skipConfirmation bool) error {
 		}
 		return err
 	}
-	// Building replaces the container, so the box is stopped now, even if it was running.
-	app.sayWrapped("\nBox %q was rebuilt. It is stopped now; `aibox enter %s` starts it.", name, name)
 	app.sayWhatTheBoxCanReach(savedBox)
+	// Building replaces the container, so the box is stopped now, even if it was running.
+	app.say("")
+	app.sayWrapped("Box %q was rebuilt. It is stopped now; `aibox enter %s` starts it.", name, name)
 	return nil
 }
 

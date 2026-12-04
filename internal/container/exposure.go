@@ -100,27 +100,61 @@ func GPUExposure(hostFacts host.Host) string {
 	return exposure
 }
 
-// Summary lists what a box can reach on this host, one entry per topic, for
+// Summary lists what a box can reach on this host, one short entry per topic, for
 // showing after the box was built. It describes what the box really gets, which
 // can be less than its settings ask for when the host does not offer it.
+//
+// The entries are the short forms of the sentences above. The settings menu
+// shows the full sentences where the user decides; after the build they would
+// only repeat it and push the line that says how to enter the box off the screen.
+// A box that was created without the menu still gets every topic named here.
 func Summary(resolvedBox box.Box, hostFacts host.Host) []string {
 	shared := whatIsShared(resolvedBox, hostFacts)
 
 	summary := []string{
-		"Shared folder " + resolvedBox.SharedFolder + ": " + SharedFolderExposure,
-		"Network: " + NetworkExposure,
+		"Shared folder " + resolvedBox.SharedFolder + ": programs in the box can read, change and delete " +
+			"everything in it. Treat it like a download from a stranger.",
+		"Network: the internet and your local network; aibox cannot restrict that yet.",
 	}
 
 	if portRange := resolvedBox.PortRange(); portRange != "" {
-		summary = append(summary, "Forwarded ports "+portRange+": "+PortsExposure)
+		summary = append(summary, "Forwarded ports "+portRange+": every program on your host computer can reach them, "+
+			"other devices in your network cannot.")
 	}
 
 	if sharedDisplay := displayThatIsShared(shared); sharedDisplay != box.DisplayOff {
-		summary = append(summary, "Windows on your desktop: "+DisplayExposure(sharedDisplay, hostFacts))
+		summary = append(summary, "Windows on your desktop: "+displaySummary(sharedDisplay, hostFacts))
 	}
 
 	if len(shared.renderDevices) > 0 || shared.nvidia {
-		summary = append(summary, "Graphics card: "+GPUExposure(hostFacts))
+		summary = append(summary, "Graphics card: direct access to the graphics driver of your host computer.")
+	}
+
+	if shared.withoutSELinux && hostFacts.SELinuxEnforcing {
+		summary = append(summary, "SELinux: switched off for this box; the other container protections stay active.")
+	}
+	return summary
+}
+
+// displaySummary is the short form of DisplayExposure for a display that is shared.
+func displaySummary(display box.Display, hostFacts host.Host) string {
+	if display == box.DisplayX11 {
+		return "programs in the box can read every keystroke and window, and control other programs."
+	}
+
+	var summary string
+	switch hostFacts.WaylandProtection() {
+	case host.WaylandSeparatesPrograms:
+		summary = "programs in the box can show windows and use the clipboard while focused; " +
+			"they cannot see other windows or keystrokes."
+	case host.WaylandSharesClipboard:
+		summary = "programs in the box can show windows and read the clipboard at any time; " +
+			"they cannot see other windows or keystrokes."
+	default:
+		summary = "programs in the box can capture your screen and send keystrokes to other programs."
+	}
+	if display == box.DisplayWaylandAndX11 {
+		summary += " Through X11 they can also observe and control programs that still use X11."
 	}
 	return summary
 }

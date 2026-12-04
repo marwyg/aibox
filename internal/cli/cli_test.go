@@ -2494,6 +2494,69 @@ func TestWrapWordsKeepsEveryWordInOnePiece(t *testing.T) {
 	}
 }
 
+func TestWhatToDoNextIsTheLastThingOnTheScreen(t *testing.T) {
+	// The recommended box on the usual Fedora desktop has the longest output:
+	// windows, graphics card, ports, and the notes about SELinux.
+	test := newTestApp(t)
+	test.Host.SELinuxEnforcing = true
+	test.podman.Respond([]string{"build"}, strings.Repeat("STEP 1/12: RUN true\n", 12), nil)
+
+	test.mustRun(t, "create", "webshop", "--yes")
+
+	lines := strings.Split(strings.TrimRight(test.output.String(), "\n"), "\n")
+	ready := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, `Box "webshop" is ready.`) })
+	summary := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "can reach:") })
+	if ready < 0 || summary < 0 || ready < summary {
+		t.Fatalf("the summary (line %d) must come before \"is ready\" (line %d):\n%s", summary, ready, test.output)
+	}
+	// Everything from "is ready" on is what the user needs next. On a terminal
+	// of 24 lines it must still be there when the prompt returns.
+	if after := len(lines) - ready; after > 6 {
+		t.Errorf("%d lines follow \"is ready\"; the block should be the end of the output:\n%s", after, test.output)
+	}
+	assertContains(t, strings.Join(lines[ready:], "\n"), "Enter it with:    aibox enter webshop")
+}
+
+func TestRebuildAndEditEndWithHowToStartTheBox(t *testing.T) {
+	for _, command := range []string{"rebuild", "edit"} {
+		test := newTestApp(t)
+		test.mustRun(t, "create", "webshop", "--yes")
+		test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
+			edited := options.Draft
+			edited.Systemd = !edited.Systemd
+			return edited, true, nil
+		}
+		test.output.Reset()
+
+		test.mustRun(t, command, "webshop")
+
+		output := test.output.String()
+		summary := strings.Index(output, "can reach:")
+		rebuilt := strings.Index(output, `Box "webshop" was rebuilt`)
+		if summary < 0 || rebuilt < summary {
+			t.Errorf("%s: \"was rebuilt\" must come after the summary:\n%s", command, output)
+		}
+		// A blank line sets the result apart from what came before.
+		assertContains(t, output, "\n\nBox \"webshop\" was rebuilt")
+		assertContains(t, output[rebuilt:], "`aibox enter webshop`")
+	}
+}
+
+func TestOnlyTheFirstBoxIsToldThatTheBuildTakesMinutes(t *testing.T) {
+	test := newTestApp(t)
+
+	test.mustRun(t, "create", "first", "--yes")
+	assertContains(t, strings.Join(strings.Fields(test.output.String()), " "), "The first build downloads packages and takes a few minutes.")
+
+	test.output.Reset()
+	test.mustRun(t, "create", "second", "--yes")
+	output := strings.Join(strings.Fields(test.output.String()), " ")
+	if strings.Contains(output, "first build downloads") {
+		t.Errorf("the second box is announced like the first build:\n%s", test.output)
+	}
+	assertContains(t, output, `Building the image of box "second". Podman reuses what earlier builds downloaded`)
+}
+
 func TestTheSummaryOfWhatABoxCanReachIsWrapped(t *testing.T) {
 	test := newTestApp(t)
 
@@ -2502,6 +2565,11 @@ func TestTheSummaryOfWhatABoxCanReachIsWrapped(t *testing.T) {
 	_, summary, found := strings.Cut(test.output.String(), `What programs in box "webshop" can reach:`)
 	if !found {
 		t.Fatal("the summary is missing")
+	}
+	// The list ends where the pointer to the full explanations begins.
+	summary, _, found = strings.Cut(summary, "Each point is explained")
+	if !found {
+		t.Fatal("the summary does not say where each point is explained")
 	}
 	lines := strings.Split(strings.Trim(summary, "\n"), "\n")
 	if len(lines) < 4 {
