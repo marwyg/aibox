@@ -18,12 +18,19 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"aibox/internal/plaintext"
 )
 
 // MaximumSize is the size in bytes from which the log is started afresh. The
 // previous log is kept next to it with ".1" added, so the log never takes more
 // than about twice this size.
 const MaximumSize = 1 << 20
+
+// MaximumRecordSize is the most one record holds, in characters. A longer record
+// keeps its start and its end. The longest record aibox writes itself, the
+// settings of a box with its packages, is a few thousand characters.
+const MaximumRecordSize = 16 * 1024
 
 // Log writes records to the log file. The zero value and a nil *Log record nothing,
 // so code that records something never needs to check whether there is a log.
@@ -74,6 +81,11 @@ func (log *Log) Record(format string, values ...any) {
 	}
 	prefix := fmt.Sprintf("%s [%d] ", log.now().Format("2006-01-02 15:04:05.000"), log.process)
 	text := strings.TrimRight(fmt.Sprintf(format, values...), "\n")
+	// Records hold text that aibox did not write: what podman and programs in a
+	// box printed, and what the user typed. Whatever the source, a record must not
+	// be able to change how the log looks in a terminal, or to crowd out the
+	// records before it.
+	text = plaintext.Shortened(plaintext.Clean(text), MaximumRecordSize)
 
 	var record strings.Builder
 	for index, line := range strings.Split(text, "\n") {

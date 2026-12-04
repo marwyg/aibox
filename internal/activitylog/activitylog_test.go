@@ -30,6 +30,39 @@ func TestRecordStartsEveryLineWithTimeAndProcess(t *testing.T) {
 	}
 }
 
+func TestRecordCannotBeMadeToLookLikeAnotherRecord(t *testing.T) {
+	var output bytes.Buffer
+	log := New(&output, 4711, fixedTime)
+
+	// A program in a box prints this, and it becomes part of a record.
+	log.Record("ran: podman exec\n→ exit status 1: %s", "harmless\r2026-12-04 09:00:00.000 [4242] ran: podman rm --all\x1b[2K\x1b[1A")
+
+	want := "" +
+		"2026-11-27 14:03:12.345 [4711] ran: podman exec\n" +
+		"2026-11-27 14:03:12.345 [4711]     → exit status 1: harmless^M2026-12-04 09:00:00.000 [4242] ran: podman rm --all^[[2K^[[1A\n"
+	if output.String() != want {
+		t.Errorf("got\n%q\nwant\n%q", output.String(), want)
+	}
+}
+
+func TestRecordShortensAVeryLongRecord(t *testing.T) {
+	var output bytes.Buffer
+	log := New(&output, 4711, fixedTime)
+
+	log.Record("ran: podman exec\n→ %s\nthe end", strings.Repeat("x", 2*MaximumRecordSize))
+
+	written := output.String()
+	if len(written) > MaximumRecordSize+1000 {
+		t.Errorf("the record has %d characters, want about %d at most", len(written), MaximumRecordSize)
+	}
+	// The command at the start and the result at the end are what a reader needs.
+	for _, wanted := range []string{"ran: podman exec", "characters left out", "the end"} {
+		if !strings.Contains(written, wanted) {
+			t.Errorf("the record does not contain %q", wanted)
+		}
+	}
+}
+
 func TestANilLogRecordsNothing(t *testing.T) {
 	var log *Log
 	log.Record("nothing %d", 1) // must not panic

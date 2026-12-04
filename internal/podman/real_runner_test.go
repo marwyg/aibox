@@ -19,6 +19,21 @@ if [ "$1" = "fail" ]; then
 	echo "Error: no such container $2" >&2
 	exit 3
 fi
+if [ "$1" = "fail-like-a-box" ]; then
+	# What a program in a box could print to forge a line of the log.
+	printf 'harmless\r2026-12-04 09:00:00.000 [4242] ran: podman rm --all\033[2K\n' >&2
+	exit 1
+fi
+if [ "$1" = "fail-loudly" ]; then
+	echo "START" >&2
+	head -c 300000 /dev/zero | tr '\0' 'x' >&2
+	echo "THE REASON" >&2
+	exit 1
+fi
+if [ "$1" = "print-a-lot" ]; then
+	head -c "$2" /dev/zero | tr '\0' 'x'
+	exit 0
+fi
 if [ "$1" = "quiet" ]; then
 	exit 0
 fi
@@ -98,6 +113,51 @@ func TestRealRunnerPutsPodmansOwnMessageIntoTheError(t *testing.T) {
 		if !strings.Contains(err.Error(), wanted) {
 			t.Errorf("the error text does not contain %q: %v", wanted, err)
 		}
+	}
+}
+
+func TestRealRunnerMakesAMessageFromABoxPlain(t *testing.T) {
+	runner := runnerForFakePodman(t)
+
+	_, err := runner.RunCaptured("fail-like-a-box")
+
+	// The carriage return would hide the start of the line, and the escape code
+	// would erase it. Both must arrive as visible text.
+	want := "harmless^M2026-12-04 09:00:00.000 [4242] ran: podman rm --all^[[2K"
+	var commandError *CommandError
+	if !errors.As(err, &commandError) || commandError.Message != want {
+		t.Errorf("got %v, want a *CommandError with the message %q", err, want)
+	}
+}
+
+func TestRealRunnerKeepsOnlyTheEndOfALongMessage(t *testing.T) {
+	runner := runnerForFakePodman(t)
+
+	_, err := runner.RunCaptured("fail-loudly")
+
+	var commandError *CommandError
+	if !errors.As(err, &commandError) {
+		t.Fatalf("got %v, want a *CommandError", err)
+	}
+	if length := len(commandError.Message); length > messageLimit+100 {
+		t.Errorf("the message has %d characters, want about %d at most", length, messageLimit)
+	}
+	if !strings.HasSuffix(commandError.Message, "THE REASON") {
+		t.Errorf("the end of the message, which holds the reason, is missing: ...%q",
+			commandError.Message[max(0, len(commandError.Message)-40):])
+	}
+}
+
+func TestRealRunnerDoesNotKeepOutputWithoutLimit(t *testing.T) {
+	runner := runnerForFakePodman(t)
+
+	output, err := runner.RunCaptured("print-a-lot", "17000000")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(output) != capturedOutputLimit {
+		t.Errorf("kept %d bytes of output, want the limit of %d", len(output), capturedOutputLimit)
 	}
 }
 

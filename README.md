@@ -260,6 +260,7 @@ packages, from the inside out:
 | `internal/podman` | The only place that runs podman. |
 | `internal/agents` | The AI agents aibox can install, read from `agents.toml` and the user's own file. |
 | `internal/xauthority` | Copies the key of the X server into a box that shares X11. |
+| `internal/plaintext` | Makes text that came out of a box safe to show on the terminal and to record in the log. |
 | `internal/activitylog` | The activity log in `~/.local/share/aibox/aibox.log`. |
 | `internal/wizard` | The settings menu, shown by `create`, `edit` and `setup`. |
 | `internal/picker` | The list of boxes to choose from, shown by commands that were given no box name. |

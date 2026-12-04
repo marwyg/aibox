@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"aibox/internal/plaintext"
 )
 
 // ProgramVariable is the environment variable that names the podman program to
@@ -36,25 +38,63 @@ func NewRealRunner(getenv func(string) string) RealRunner {
 // RunCaptured runs podman and returns its standard output. Podman's error output
 // is kept too, so that it can become part of the error when podman fails.
 func (runner RealRunner) RunCaptured(arguments ...string) (string, error) {
-	var output, errorOutput bytes.Buffer
-	command := exec.Command(runner.Program, arguments...)
-	command.Stdout = &output
-	command.Stderr = &errorOutput
-
-	err := command.Run()
-	return output.String(), runner.explain(err, arguments, errorOutput.String())
+	return runner.runQuietly(nil, arguments)
 }
 
 // RunWithInput runs podman like RunCaptured, with input as its standard input.
 func (runner RealRunner) RunWithInput(input []byte, arguments ...string) (string, error) {
-	var output, errorOutput bytes.Buffer
+	return runner.runQuietly(bytes.NewReader(input), arguments)
+}
+
+// The most that aibox keeps of what a quiet podman command prints. Some of these
+// commands run a program inside a box, and that program decides how much it
+// prints: without a limit it could fill the memory of the host computer.
+const (
+	// Far more than podman prints about the containers of one computer.
+	capturedOutputLimit = 16 * 1024 * 1024
+	// Podman's own messages are a few lines.
+	capturedErrorOutputLimit = 64 * 1024
+)
+
+func (runner RealRunner) runQuietly(input io.Reader, arguments []string) (string, error) {
+	output := firstBytes{limit: capturedOutputLimit}
+	errorOutput := lastBytes{limit: capturedErrorOutputLimit}
 	command := exec.Command(runner.Program, arguments...)
-	command.Stdin = bytes.NewReader(input)
+	command.Stdin = input
 	command.Stdout = &output
 	command.Stderr = &errorOutput
 
 	err := command.Run()
-	return output.String(), runner.explain(err, arguments, errorOutput.String())
+	return string(output.kept), runner.explain(err, arguments, string(errorOutput.kept))
+}
+
+// firstBytes keeps the first bytes written to it, up to its limit, and accepts
+// the rest without keeping it.
+type firstBytes struct {
+	limit int
+	kept  []byte
+}
+
+func (buffer *firstBytes) Write(data []byte) (int, error) {
+	if room := buffer.limit - len(buffer.kept); room > 0 {
+		buffer.kept = append(buffer.kept, data[:min(room, len(data))]...)
+	}
+	return len(data), nil
+}
+
+// lastBytes keeps the last bytes written to it, up to its limit. The reason for
+// a failure is at the end of what a command prints.
+type lastBytes struct {
+	limit int
+	kept  []byte
+}
+
+func (buffer *lastBytes) Write(data []byte) (int, error) {
+	buffer.kept = append(buffer.kept, data...)
+	if excess := len(buffer.kept) - buffer.limit; excess > 0 {
+		buffer.kept = append(buffer.kept[:0], buffer.kept[excess:]...)
+	}
+	return len(data), nil
 }
 
 // RunStreamed runs podman with its normal and its error output both going to
@@ -78,6 +118,10 @@ func (runner RealRunner) RunInteractive(arguments ...string) error {
 	return runner.explain(command.Run(), arguments, "")
 }
 
+// messageLimit is the most that aibox keeps of podman's message for a failed
+// command, in characters. Podman's own messages are far shorter.
+const messageLimit = 4000
+
 // explain turns the error of a finished command into one that helps the user:
 // a CommandError that carries podman's own message when podman ran and failed, or
 // a hint to install podman when it could not be run at all.
@@ -91,7 +135,10 @@ func (runner RealRunner) explain(err error, arguments []string, errorOutput stri
 		return &CommandError{
 			Arguments: arguments,
 			ExitCode:  exitError.ExitCode(),
-			Message:   strings.TrimSpace(errorOutput),
+			// The message can come from a program in a box (`podman exec`). It is
+			// shown on the terminal and recorded in the log, so it is made plain
+			// and short first.
+			Message: plaintext.Shortened(plaintext.Clean(strings.TrimSpace(errorOutput)), messageLimit),
 		}
 	}
 
