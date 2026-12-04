@@ -1557,6 +1557,53 @@ func TestAStrayFolderBetweenTheBoxesDoesNotBlockThem(t *testing.T) {
 	}
 }
 
+func TestABuildStoppedWithCtrlCSaysWhatIsSavedAndWhatToRunNext(t *testing.T) {
+	for command, wanted := range map[string][]string{
+		"create":  {"The settings of the box are saved, but the box is not built", "`aibox rebuild webshop`", "`aibox delete webshop`"},
+		"edit":    {"The new settings are saved, but the box itself was not changed", "`aibox rebuild webshop`", "`aibox edit webshop`"},
+		"rebuild": {"The box itself was not changed", "`aibox rebuild webshop`"},
+	} {
+		test := newTestApp(t)
+		if command != "create" {
+			test.mustRun(t, "create", "webshop", "--yes")
+		}
+		test.RunWizard = func(options wizard.Options) (box.Box, bool, error) {
+			edited := options.Draft
+			edited.Systemd = !edited.Systemd
+			return edited, true, nil
+		}
+		// ctrl+c reaches podman as well: the build ends with an error, and aibox
+		// knows that the user asked for it.
+		test.podman.Respond([]string{"build"}, "", &podman.CommandError{ExitCode: 130})
+		test.WatchInterrupt = func() (func() bool, func()) { return func() bool { return true }, func() {} }
+		test.output.Reset()
+		callsBefore := len(test.podman.Calls)
+
+		arguments := []string{command, "webshop"}
+		if command == "create" {
+			arguments = append(arguments, "--yes")
+		}
+		err := test.run(arguments...)
+
+		if err == nil {
+			t.Fatalf("%s: expected an error for the stopped build", command)
+		}
+		assertContains(t, err.Error(), `the build of box "webshop" was stopped with ctrl+c`)
+		for _, want := range wanted {
+			assertContains(t, err.Error(), want)
+		}
+		// The user stopped it; the last lines of the build explain nothing.
+		if strings.Contains(test.output.String(), "The last lines of the build") {
+			t.Errorf("%s: a stopped build is shown like a failed one:\n%s", command, test.output)
+		}
+		for _, call := range test.podmanCommands()[callsBefore:] {
+			if call == "rm" || call == "create" {
+				t.Errorf("%s: the container was touched after the build was stopped: %v", command, test.podmanCommands()[callsBefore:])
+			}
+		}
+	}
+}
+
 func TestEditOfABoxWithoutPortsKeepsTheOldContainerWhenTheBuildFails(t *testing.T) {
 	test := newTestApp(t)
 	defaults := box.RecommendedDefaults(test.Host)

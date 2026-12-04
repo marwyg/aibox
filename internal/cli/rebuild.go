@@ -51,6 +51,9 @@ func (app *App) rebuild(name string) error {
 	}
 
 	if err := app.buildBox(savedBox, buildFromScratch); err != nil {
+		if stoppedByTheUser(err) {
+			return fmt.Errorf("%w\n\nThe box itself was not changed. To build it, run `aibox rebuild %s` again", err, name)
+		}
 		return err
 	}
 	// Building replaces the container, so the box is stopped now, even if it was running.

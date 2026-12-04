@@ -79,6 +79,11 @@ func (app *App) edit(name string) error {
 		return err
 	}
 	if err := app.buildBox(changedBox, buildWithCache); err != nil {
+		if stoppedByTheUser(err) {
+			return fmt.Errorf("%w\n\nThe new settings are saved, but the box itself was not changed. To build it "+
+				"with the new settings, run `aibox rebuild %s`. To change the settings back, run `aibox edit %s`",
+				err, name, name)
+		}
 		if failedBecauseOfASetting(err) {
 			return fmt.Errorf("%w\n\nThe new settings are saved", err)
 		}

@@ -106,10 +106,21 @@ func (app *App) buildImage(savedBox box.Box, mode buildMode) error {
 	if distribution, known := distro.Find(savedBox.Distribution); known {
 		output.missingPackage = distribution.MissingPackage
 	}
+	// A build takes minutes, so this is where users press ctrl+c. Without the
+	// watch aibox would end without a word and leave the user guessing whether
+	// the settings were saved and what to run next.
+	interrupted, stopWatching := app.watchInterrupt()
+	defer stopWatching()
 	if mode == buildFromScratch {
 		err = app.Podman.BuildFreshImage(savedBox.ImageName(), containerfilePath, contextDirectory, output)
 	} else {
 		err = app.Podman.BuildImage(savedBox.ImageName(), containerfilePath, contextDirectory, output)
+	}
+	if err != nil && interrupted() {
+		fmt.Fprintf(logFile, "\nstopped with ctrl+c: %v\n", err)
+		// The terminal has just printed "^C" without a line break.
+		app.say("")
+		return &interruptedError{fmt.Errorf("the build of box %q was stopped with ctrl+c before it finished", savedBox.Name)}
 	}
 	if err != nil {
 		app.say("\nThe last lines of the build:\n")
@@ -137,6 +148,27 @@ func (app *App) buildImage(savedBox box.Box, mode buildMode) error {
 		return fmt.Errorf("%w\n\nThe whole output of the build is in %s", failure, logPath)
 	}
 	return nil
+}
+
+// watchInterrupt is App.WatchInterrupt for an app that may have none.
+func (app *App) watchInterrupt() (interrupted func() bool, stop func()) {
+	if app.WatchInterrupt == nil {
+		return func() bool { return false }, func() {}
+	}
+	return app.WatchInterrupt()
+}
+
+// interruptedError is a build that the user stopped with ctrl+c. Nothing is
+// wrong with the settings or with podman, so the advice differs from that for a
+// build that failed.
+type interruptedError struct{ error }
+
+func (err *interruptedError) Unwrap() error { return err.error }
+
+// stoppedByTheUser reports whether a build ended because the user pressed ctrl+c.
+func stoppedByTheUser(err error) bool {
+	var target *interruptedError
+	return errors.As(err, &target)
 }
 
 // settingError is a failed build that a setting of the box caused, such as a

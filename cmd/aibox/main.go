@@ -4,6 +4,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/signal"
 
 	"aibox/internal/activitylog"
 	"aibox/internal/agents"
@@ -40,6 +41,8 @@ func run() error {
 		RunWizard:   wizard.Run,
 		PickBox:     picker.Run,
 		CanBind:     ports.CanBind,
+
+		WatchInterrupt: watchInterrupt,
 	}
 	app.Podman = podman.NewClient(app.WatchPodman(podman.NewRealRunner(os.Getenv)))
 
@@ -62,4 +65,21 @@ func run() error {
 		fmt.Fprintln(os.Stderr, cli.FormatError("aibox: "+message, os.Stderr))
 	}
 	return app.Execute(os.Args[1:])
+}
+
+// watchInterrupt catches ctrl+c until stop is called (see cli.App.WatchInterrupt).
+func watchInterrupt() (interrupted func() bool, stop func()) {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt)
+
+	wasInterrupted := false
+	interrupted = func() bool {
+		select {
+		case <-signals:
+			wasInterrupted = true
+		default:
+		}
+		return wasInterrupted
+	}
+	return interrupted, func() { signal.Stop(signals) }
 }

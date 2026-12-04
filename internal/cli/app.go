@@ -62,6 +62,15 @@ type App struct {
 	// ports.CanBind in the real program.
 	CanBind func(port int) bool
 
+	// WatchInterrupt starts catching ctrl+c, so that aibox outlives it and can
+	// say what state it leaves behind. interrupted reports whether ctrl+c was
+	// pressed since; stop makes ctrl+c end aibox at once again. It may be nil,
+	// as in tests: then nothing is ever interrupted.
+	//
+	// Podman is not shielded by this. The terminal sends ctrl+c to podman as
+	// well, podman ends, and aibox carries on from there.
+	WatchInterrupt func() (interrupted func() bool, stop func())
+
 	// Agents are the AI agents aibox can install: the built-in ones, changed by
 	// the user's agents file (see package agents).
 	Agents agents.Catalog

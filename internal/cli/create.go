@@ -82,6 +82,10 @@ func (app *App) create(options createOptions) error {
 		return err
 	}
 	if err := app.buildBox(newBox, buildWithCache); err != nil {
+		if stoppedByTheUser(err) {
+			return fmt.Errorf("%w\n\nThe settings of the box are saved, but the box is not built. To build it, "+
+				"run `aibox rebuild %s`. To remove it, run `aibox delete %s`", err, newBox.Name, newBox.Name)
+		}
 		if failedBecauseOfASetting(err) {
 			return fmt.Errorf("%w\n\nThe settings of the box are saved. To remove the box instead, run `aibox delete %s`",
 				err, newBox.Name)
