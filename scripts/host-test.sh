@@ -7,7 +7,7 @@
 # the box again.
 #
 # The test box has everything switched on that your host computer offers: windows
-# on your desktop, the graphics card and three forwarded ports. The defaults that
+# on your desktop, the graphics card if there is one, and three forwarded ports. The defaults that
 # aibox proposes switch all of these off, and a box without them would leave most
 # of the checks with nothing to check. Your own defaults are not changed.
 #
@@ -87,10 +87,17 @@ if [ -z "$test_display" ]; then
 		test_display="off"
 	fi
 fi
+# The graphics card is switched on only where there is one. A computer without
+# one, such as a server or a virtual machine without a virtual card, has nothing
+# to pass into the box, and asking for it would only produce a warning.
+test_gpu="false"
+if ls /dev/dri/renderD* >/dev/null 2>&1 || [ -e /proc/driver/nvidia/version ]; then
+	test_gpu="true"
+fi
 settings_file="$(mktemp)"
 {
 	echo "display = \"${test_display}\""
-	echo "gpu = true"
+	echo "gpu = ${test_gpu}"
 	echo "port_count = 3"
 } > "$settings_file"
 create_options=(--yes --from "$settings_file")
@@ -255,6 +262,8 @@ if [ "$gpu" = "true" ]; then
 	if [ -e /proc/driver/nvidia/version ]; then
 		check "nvidia-smi works in the box" in_box 'nvidia-smi'
 	fi
+elif [ "$test_gpu" = "false" ]; then
+	skip "GPU (this computer has no graphics card)"
 else
 	skip "GPU (switched off for this box)"
 fi
