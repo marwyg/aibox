@@ -1,20 +1,38 @@
 # aibox
 
-Isolated development containers for AI coding agents, created in seconds.
+Isolated development containers for AI coding agents, created quickly and comfortably.
 
-An AI agent works best when it can run commands freely. On your own computer that means it can
-also read your SSH keys, your browser profile and every document you have. aibox gives the
-agent its own Linux system instead: a rootless [podman](https://podman.io) container, called a
-box, that feels like a normal installation but sees none of your private files. You share
-exactly one folder with it. A box is not cut off from the network: programs in it can reach the
-internet and your local network (see [What a box can reach](#what-a-box-can-reach)).
+You create a box with one command:
 
 ```
-$ aibox create webshop
+aibox create webshop
+```
+
+A small menu opens, where you set up the box to your liking. Then you enter it:
+
+```console
 $ aibox enter webshop
 [anna@webshop (aibox) ~]$ ls
 host-share
 ```
+
+`host-share` is the one folder that the box shares with your host computer.
+
+aibox uses [podman](https://podman.io) in the background and simply creates a container. It
+takes care of the complicated flags and settings for you. Unlike a plain container, a box does
+not leave you without the things you are used to: aibox installs tab completion, manual pages,
+an editor, systemd and the usual command-line tools. A box should feel like a complete
+operating system.
+
+For every setting, aibox explains what it means for security before you switch it on. aibox
+is not made for maximum security, though. Its goal is an isolated environment in which an AI
+cannot read or change your private files by accident. A box can still reach the internet and
+your local network. What aibox protects against, and what it does not, is described in
+[docs/SECURITY.md](docs/SECURITY.md).
+
+This is the menu, with the settings a box has today:
+
+![The settings menu of aibox: one row per setting with its value, an explanation of the highlighted setting, and the actions "Save defaults" and "Cancel".](docs/images/menu.png)
 
 > **aibox is an alpha version.** It has run with real containers on one kind of computer only:
 > Fedora 44 with GNOME on Wayland and podman 5.8. Whatever it says about other desktops and
@@ -22,16 +40,18 @@ host-share
 
 ## Quick start
 
-**1. What you need.** Linux with podman 5 or newer, and git, make and Go 1.26.10 or newer to
+**1. What you need.**
+
+Linux with podman 5 or newer, and git, make and Go 1.26.10 or newer to
 build aibox. On Fedora:
 
-```
+```console
 sudo dnf install podman git make golang
 ```
 
 **2. Build and install aibox.**
 
-```
+```console
 git clone https://github.com/marwyg/aibox.git
 cd aibox
 make build
@@ -40,35 +60,39 @@ install -D bin/aibox ~/.local/bin/aibox
 
 **3. Check your host computer.**
 
-```
+```console
 aibox doctor
 ```
 
 **4. Create a box.**
 
-```
+```console
 aibox create webshop
+aibox create machine-learning-tests
+aibox create untangle-git-spaghetti
+aibox create crack-rsa-crypthography
 ```
 
 A menu shows every setting with its value, and each one explains itself. The first time, aibox
-asks for your defaults first. Nothing that opens a box up is switched on: no windows on your
-desktop, no graphics card, no forwarded ports. To get an AI agent installed, tick Claude Code,
-Antigravity CLI or OpenCode under "AI agents". Then confirm. The first build takes a few
-minutes.
+asks for your defaults first. Everything that makes a box less isolated is switched off at
+first. To get an AI agent installed, tick Claude Code, Antigravity CLI or OpenCode under "AI
+agents". Then confirm.
 
 **5. Enter the box and start working.**
 
-```
+```console
 $ aibox enter webshop
 [anna@webshop (aibox) ~]$ cd ~/host-share
 [anna@webshop (aibox) host-share]$ claude
 ```
 
-`~/host-share` in the box is the folder `~/aibox/webshop` on your host computer. It is the one
-place where the box and your host computer exchange files. Log in to the agent once, inside
-the box: it prints a link that you open in the browser on your host computer.
+`~/host-share` in the box is the folder `~/aibox/webshop` on your host computer.
+It is the one place where the box and your host computer exchange files.
 
-**6. When you are done.** Leaving the shell (`exit`) leaves the box running.
+**6. When you are done.**
+
+Leave the shell as you would leave any other shell, with `exit` or ctrl+d. The box keeps
+running after that.
 
 ```
 aibox stop webshop      # stop it; your files stay
@@ -138,6 +162,9 @@ The [manual](docs/MANUAL.md) has the rest:
 
 Found a bug, or have a computer that aibox marks as untested? Please
 [open an issue](https://github.com/marwyg/aibox/issues/new/choose).
+
+Want to change something? [CONTRIBUTING.md](CONTRIBUTING.md) says how. You may use an AI for
+it; [AGENTS.md](AGENTS.md) is the file to give it.
 
 ## License
 

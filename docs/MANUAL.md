@@ -380,8 +380,9 @@ The tests never start a container; they check the generated Containerfiles and p
 arguments against files in `testdata/`. `scripts/host-test.sh` covers what only a real host can
 show.
 
-The code is written to be read. [docs/CODE_STYLE.md](CODE_STYLE.md) has the rules. The
-packages, from the inside out:
+The code is written to be read. [docs/CODE_STYLE.md](CODE_STYLE.md) has the rules,
+[CONTRIBUTING.md](../CONTRIBUTING.md) says how to contribute, and [AGENTS.md](../AGENTS.md)
+is the same for AI coding agents. The packages, from the inside out:
 
 | Package | Responsibility |
 |---|---|
