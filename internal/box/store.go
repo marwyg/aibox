@@ -171,7 +171,7 @@ func ReadSettingsFile(path string, startingValues Box) (Box, error) {
 	// windows. Nothing has been created yet, so stopping here costs nothing.
 	if unknown := quotedKeys(metadata.Undecoded()); unknown != "" {
 		return Box{}, fmt.Errorf("the settings file %q contains %s, which aibox does not know; "+
-			"check the spelling (the README lists every setting)", path, unknown)
+			"check the spelling (docs/MANUAL.md lists every setting)", path, unknown)
 	}
 	return draft, nil
 }

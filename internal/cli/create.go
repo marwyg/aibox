@@ -31,7 +31,7 @@ func newCreateCommand(app *App) *cobra.Command {
 			"that only contains the line\n\n" +
 			"    display = \"off\"\n\n" +
 			"Settings that the file leaves out come from your defaults. The box.toml of a box is in\n" +
-			"~/.local/share/aibox/boxes/<name>/; the README lists every setting.",
+			"~/.local/share/aibox/boxes/<name>/; docs/MANUAL.md lists every setting.",
 		Args: atMostOneBoxName,
 		RunE: func(_ *cobra.Command, arguments []string) error {
 			if len(arguments) == 1 {

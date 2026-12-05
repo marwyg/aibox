@@ -30,7 +30,7 @@ func (client Client) Version() (string, error) {
 }
 
 // MinimumMajorVersion is the oldest major version of podman that aibox is made
-// for. The README promises it, and `aibox doctor` checks it. aibox has only ever
+// for. The documents promise it, and `aibox doctor` checks it. aibox has only ever
 // run on podman 5.8; older versions of podman 5 are expected to work.
 const MinimumMajorVersion = 5
 

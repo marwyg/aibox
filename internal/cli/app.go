@@ -217,7 +217,7 @@ func (app *App) confirm(question string) (bool, error) {
 func (app *App) noteUnknownSettings(path, owner string) {
 	if unknown := box.UnknownSettings(path); unknown != "" {
 		app.note("the settings of %s in %s contain %s, which aibox does not know and ignores; "+
-			"check the spelling (the README lists every setting)", owner, path, unknown)
+			"check the spelling (docs/MANUAL.md lists every setting)", owner, path, unknown)
 	}
 }
 
