@@ -2,8 +2,11 @@
 # that need the network: that go.mod is tidy, and that no library aibox uses has
 # a known vulnerability.
 #
-# It does not start containers. The tests never do, and scripts/host-test.sh
-# needs a desktop session and a recent podman, which these runners do not have.
+# A second job, host-test, creates a real box with real podman and checks it from
+# the inside with scripts/host-test.sh. A runner has no desktop session, no
+# graphics card and no SELinux, so the script skips those parts by itself; what
+# it checks here is building, the shared folder, the isolation, the forwarded
+# ports, systemd in the box, rebuild and delete.
 name: check
 
 on:
@@ -37,3 +40,44 @@ jobs:
 
       - name: No known vulnerabilities in the code aibox uses
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  host-test:
+    # Ubuntu 26.04 is the first runner image with podman 5, which aibox needs.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # A job is not a login session: there is no systemd instance of the user
+      # and no runtime directory. Rootless podman needs both to run a box that
+      # boots systemd, so they are switched on here, as a desktop login does.
+      - name: Give the runner's user a login session
+        run: |
+          sudo loginctl enable-linger "$(id -un)"
+          runtime_directory="/run/user/$(id -u)"
+          for attempt in $(seq 1 30); do
+            [ -S "$runtime_directory/bus" ] && break
+            sleep 1
+          done
+          ls -la "$runtime_directory"
+          echo "XDG_RUNTIME_DIR=$runtime_directory" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime_directory/bus" >> "$GITHUB_ENV"
+
+      - name: What this runner has
+        run: |
+          podman --version
+          podman info --format 'cgroups: {{.Host.CgroupManager}} v{{.Host.CgroupsVersion}}, network: {{.Host.RootlessNetworkCmd}}'
+          make build
+          bin/aibox doctor || true
+
+      - name: A real box, checked from the inside
+        run: scripts/host-test.sh
+
+      # The activity log holds every podman command aibox ran and what podman
+      # answered, which is what a failure needs to be understood.
+      - name: Show the activity log
+        if: always()
+        run: cat ~/.local/share/aibox/aibox.log || true
