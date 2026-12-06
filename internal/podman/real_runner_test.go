@@ -13,7 +13,9 @@ import (
 // fakePodmanScript stands in for the podman program. It prints its arguments,
 // one per line. When the first argument is "fail" it complains on its error
 // output and ends with status 3, for "quiet" it prints nothing, for "echo-input"
-// it prints what it reads, and for "both-outputs" it writes to both outputs.
+// it prints what it reads, for "both-outputs" it writes to both outputs, and for
+// "report-environment" it writes two of its environment variables into the file
+// named by the second argument.
 const fakePodmanScript = `#!/bin/sh
 if [ "$1" = "fail" ]; then
 	echo "Error: no such container $2" >&2
@@ -32,6 +34,11 @@ if [ "$1" = "fail-loudly" ]; then
 fi
 if [ "$1" = "print-a-lot" ]; then
 	head -c "$2" /dev/zero | tr '\0' 'x'
+	exit 0
+fi
+if [ "$1" = "report-environment" ]; then
+	echo "NOTIFY_SOCKET=${NOTIFY_SOCKET-not set}" > "$2"
+	echo "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR-not set}" >> "$2"
 	exit 0
 fi
 if [ "$1" = "quiet" ]; then
@@ -240,5 +247,46 @@ func TestRealRunnerStreamsBothOutputsToTheWriter(t *testing.T) {
 	}
 	if output.String() != "STEP 1/2: FROM fedora\nwarning: something\n" {
 		t.Errorf("got %q, want the normal and the error output in the order they were written", output.String())
+	}
+}
+
+func TestRealRunnerDoesNotGivePodmanTheNotifySocketOfTheHost(t *testing.T) {
+	// A desktop that systemd starts as a service, such as Hyprland through uwsm,
+	// passes NOTIFY_SOCKET on to every program, aibox included. Every other
+	// variable must still reach podman: it needs XDG_RUNTIME_DIR, for example.
+	t.Setenv("NOTIFY_SOCKET", "/run/user/1000/systemd/notify")
+	t.Setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+	runner := runnerForFakePodman(t)
+
+	modes := map[string]func(arguments ...string) error{
+		"RunCaptured": func(arguments ...string) error {
+			_, err := runner.RunCaptured(arguments...)
+			return err
+		},
+		"RunWithInput": func(arguments ...string) error {
+			_, err := runner.RunWithInput(nil, arguments...)
+			return err
+		},
+		"RunStreamed": func(arguments ...string) error {
+			return runner.RunStreamed(io.Discard, arguments...)
+		},
+		"RunInteractive": runner.RunInteractive,
+	}
+	for name, run := range modes {
+		t.Run(name, func(t *testing.T) {
+			reportFile := filepath.Join(t.TempDir(), "environment")
+			if err := run("report-environment", reportFile); err != nil {
+				t.Fatal(err)
+			}
+
+			report, err := os.ReadFile(reportFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "NOTIFY_SOCKET=not set\nXDG_RUNTIME_DIR=/run/user/1000\n"
+			if string(report) != want {
+				t.Errorf("podman saw\n%s\nwant\n%s", report, want)
+			}
+		})
 	}
 }
