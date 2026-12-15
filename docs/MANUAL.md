@@ -21,8 +21,8 @@ only:
 - Fedora 44 with GNOME on Wayland, podman 5.8 and the virtual graphics card of a virtual
   machine.
 - Fedora 45 with Hyprland on Wayland (windows through Wayland and through X11), podman 6.2,
-  an AMD Radeon 780M and an NVIDIA RTX 5070 Ti in the same computer. CUDA, Vulkan and OpenGL
-  were used in boxes there.
+  an AMD Radeon 780M and an NVIDIA RTX 5070 Ti in the same computer. PyTorch (computing and
+  training on the NVIDIA card), CUDA, Vulkan and OpenGL were used in boxes there.
 
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
