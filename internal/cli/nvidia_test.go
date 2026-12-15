@@ -177,3 +177,49 @@ func TestABoxWithoutTheGraphicsCardDoesNotAskTheNvidiaToolkit(t *testing.T) {
 		t.Errorf("a box without the graphics card is created with the NVIDIA card: %s", test.lastCall(t, "create"))
 	}
 }
+
+// stoppedBoxWithNvidiaCard is what `podman ps` says about a stopped box that was
+// created with the NVIDIA card.
+const stoppedBoxWithNvidiaCard = `[{"Names":["aibox-webshop"],"State":"exited",` +
+	`"Labels":{"aibox":"true","aibox.nvidia-card":"true"},"Ports":[{"host_port":20000,"range":3}]}]`
+
+func TestABoxBuiltWithTheNvidiaCardSaysWhyItCannotStartWithoutIt(t *testing.T) {
+	cases := []struct {
+		name          string
+		driverLoaded  bool
+		toolkitReady  bool
+		wantInMessage []string
+	}{
+		{"the external card is not connected", false, true,
+			[]string{"no NVIDIA driver is loaded now", "connect the card", "`aibox rebuild webshop`"}},
+		{"the toolkit was removed", true, false,
+			[]string{"the NVIDIA Container Toolkit is not installed now", "`aibox doctor`", "`aibox rebuild webshop`"}},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			test, questionsToToolkit := newNvidiaTestApp(t, false)
+			test.mustRun(t, "create", "webshop", "--yes")
+			test.Host.NvidiaDriverLoaded = testCase.driverLoaded
+			test.Host.NvidiaContainerToolkitReady = testCase.toolkitReady
+			test.podman.Respond([]string{"ps"}, stoppedBoxWithNvidiaCard, nil)
+			questionsBefore, callsBefore := *questionsToToolkit, len(test.podman.Calls)
+
+			err := test.run("start", "webshop")
+
+			if err == nil {
+				t.Fatal("the box started without its NVIDIA card")
+			}
+			for _, want := range append(testCase.wantInMessage, `starting box "webshop"`) {
+				assertContains(t, err.Error(), want)
+			}
+			// The message comes before podman tries and fails in its own words.
+			if slices.Contains(test.podmanCommands()[callsBefore:], "start") {
+				t.Error("podman start was run although the NVIDIA card is missing")
+			}
+			if *questionsToToolkit != questionsBefore {
+				t.Error("the toolkit was asked although the card is missing")
+			}
+		})
+	}
+}

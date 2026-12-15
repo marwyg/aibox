@@ -172,6 +172,9 @@ func CreateArguments(resolvedBox box.Box, hostFacts host.Host) []string {
 			access = nvidiaForWindows
 		}
 		arguments = append(arguments, access.deviceArgument())
+
+		// The box cannot start without the card; the label lets aibox say why.
+		arguments = append(arguments, "--label="+box.NvidiaCardLabel+"=true")
 	}
 
 	if shared.withoutSELinux {

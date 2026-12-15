@@ -263,6 +263,18 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 			absent:  []string{nvidiaForWindows.deviceArgument()},
 		},
 		{
+			name:    "marks a box that gets the NVIDIA card, so that aibox can say why it cannot start without it",
+			box:     gpuOnlyBox,
+			host:    nvidiaHost(),
+			present: []string{"--label=" + box.NvidiaCardLabel + "=true"},
+		},
+		{
+			name:   "does not mark a box that gets only the render devices",
+			box:    renderGPUOnlyBox,
+			host:   waylandHost(),
+			absent: []string{"--label=" + box.NvidiaCardLabel},
+		},
+		{
 			name:    "passes only the render devices when the NVIDIA Container Toolkit is not installed",
 			box:     openBox(hostWithoutToolkit),
 			host:    hostWithoutToolkit,

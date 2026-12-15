@@ -109,6 +109,12 @@ const MadeByAiboxLabel = "aibox=true"
 // Box.SettingsFingerprint).
 const SettingsLabel = "aibox.settings"
 
+// NvidiaCardLabel is the name of the label that marks, with the value "true",
+// the container of a box that was created with the NVIDIA graphics card. Such a
+// box cannot start while the card is missing, for example an external card that
+// is not connected, and aibox then says so in plain words.
+const NvidiaCardLabel = "aibox.nvidia-card"
+
 // DisplaySettingTitle is what the settings menu calls the Display setting.
 // Messages that mention the setting use this name, so that the user finds it.
 const DisplaySettingTitle = "Open windows on your desktop"

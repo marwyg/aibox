@@ -22,5 +22,6 @@
 --shm-size=2g
 --device=/dev/dri/renderD128
 --device=aibox.local/nvidia-windows=all
+--label=aibox.nvidia-card=true
 --security-opt=label=disable
 localhost/aibox-demo

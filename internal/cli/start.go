@@ -65,6 +65,9 @@ func (app *App) ensureRunning(savedBox box.Box) error {
 		return fmt.Errorf("box %q has settings but no container, probably because building it failed; "+
 			"run `aibox rebuild %s`", savedBox.Name, savedBox.Name)
 	case podman.ContainerStopped:
+		if found.HasNvidiaCard && !container.SharesNvidia(savedBox, app.Host) {
+			return app.nvidiaCardIsMissing(savedBox)
+		}
 		if err := app.startContainer(savedBox); err != nil {
 			return err
 		}
@@ -95,6 +98,21 @@ func (app *App) startContainer(savedBox box.Box) error {
 		}
 	}
 	return nil
+}
+
+// nvidiaCardIsMissing explains why a box that was created with the NVIDIA
+// graphics card cannot start now. Podman would fail with a message about a
+// device or a CDI description that it cannot find; this says what that means.
+func (app *App) nvidiaCardIsMissing(savedBox box.Box) error {
+	if !app.Host.NvidiaDriverLoaded {
+		return fmt.Errorf("starting box %q: it was built with the NVIDIA graphics card, and no NVIDIA driver "+
+			"is loaded now, for example because the card is an external one that is not connected; connect "+
+			"the card and start the box again, or run `aibox rebuild %s` to use the box without it",
+			savedBox.Name, savedBox.Name)
+	}
+	return fmt.Errorf("starting box %q: it was built with the NVIDIA graphics card, and the NVIDIA Container "+
+		"Toolkit is not installed now; install it (`aibox doctor` shows how) and start the box again, or run "+
+		"`aibox rebuild %s` to use the box without it", savedBox.Name, savedBox.Name)
 }
 
 // saveNvidiaDescriptions writes the two descriptions of the NVIDIA graphics card

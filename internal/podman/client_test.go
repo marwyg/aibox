@@ -300,6 +300,25 @@ func TestContainersReadsTheFingerprintOfTheSettings(t *testing.T) {
 	}
 }
 
+func TestContainersReadWhetherTheBoxWasCreatedWithTheNvidiaCard(t *testing.T) {
+	fake := &FakeRunner{}
+	fake.Respond([]string{"ps"}, `[
+		{"Names":["aibox-ai"],"State":"exited","Labels":{"aibox":"true","aibox.nvidia-card":"true"}},
+		{"Names":["aibox-web"],"State":"exited","Labels":{"aibox":"true"}}]`, nil)
+
+	containers, err := NewClient(fake, testDeviceDirectory).Containers()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !containers["aibox-ai"].HasNvidiaCard {
+		t.Error("the container with the label was not read as having the NVIDIA card")
+	}
+	if containers["aibox-web"].HasNvidiaCard {
+		t.Error("the container without the label was read as having the NVIDIA card")
+	}
+}
+
 func TestContainerState(t *testing.T) {
 	cases := []struct {
 		name          string

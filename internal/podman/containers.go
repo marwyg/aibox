@@ -48,6 +48,10 @@ type Container struct {
 	// fingerprint of the settings the container was created with. It is empty
 	// for a container that an older aibox created without the label.
 	SettingsFingerprint string
+
+	// HasNvidiaCard is true when the container was created with the NVIDIA
+	// graphics card, as the label box.NvidiaCardLabel says.
+	HasNvidiaCard bool
 }
 
 // Container returns the state and the settings fingerprint of the container with this name.
@@ -178,7 +182,11 @@ func (client Client) listContainers(filterArguments ...string) ([]listedContaine
 func containersByName(containers []listedContainer) map[string]Container {
 	byName := map[string]Container{}
 	for _, listed := range containers {
-		found := Container{State: ContainerStopped, SettingsFingerprint: listed.Labels[box.SettingsLabel]}
+		found := Container{
+			State:               ContainerStopped,
+			SettingsFingerprint: listed.Labels[box.SettingsLabel],
+			HasNvidiaCard:       listed.Labels[box.NvidiaCardLabel] == "true",
+		}
 		if listed.State == "running" {
 			found.State = ContainerRunning
 		}
