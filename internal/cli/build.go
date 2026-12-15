@@ -52,6 +52,12 @@ func (app *App) buildBox(savedBox box.Box, mode buildMode) error {
 		app.note("%s", warning)
 	}
 
+	// Before the build, which takes minutes, and before the old container is
+	// removed, so that a failure here costs no time and leaves a working box as it was.
+	if err := app.saveNvidiaDescriptions(savedBox); err != nil {
+		return err
+	}
+
 	// The image that the box has now is replaced by the build. Its id is the only
 	// way to find it afterwards, because the new image takes over its name.
 	previousImageID, err := app.Podman.ImageID(savedBox.ImageName())

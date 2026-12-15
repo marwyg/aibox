@@ -10,6 +10,7 @@ import (
 
 	"github.com/marwyg/aibox/internal/box"
 	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/host"
 	"github.com/marwyg/aibox/internal/podman"
 	"github.com/marwyg/aibox/internal/xauthority"
 )
@@ -78,6 +79,9 @@ func (app *App) ensureRunning(savedBox box.Box) error {
 
 // startContainer starts the container of a stopped box.
 func (app *App) startContainer(savedBox box.Box) error {
+	if err := app.saveNvidiaDescriptions(savedBox); err != nil {
+		return err
+	}
 	if err := app.Podman.StartContainer(savedBox.ContainerName()); err != nil {
 		return fmt.Errorf("%w%s", err, app.hintForFailedStart(savedBox))
 	}
@@ -88,6 +92,40 @@ func (app *App) startContainer(savedBox box.Box) error {
 		if err := app.Podman.WaitForUserSession(savedBox.ContainerName(), savedBox.User); err != nil {
 			app.note("systemd in box %q has not finished starting; `systemctl --user` may not work "+
 				"in a shell opened now. (%v)", savedBox.Name, err)
+		}
+	}
+	return nil
+}
+
+// saveNvidiaDescriptions writes the two descriptions of the NVIDIA graphics card
+// that boxes get, one for boxes without windows and one for boxes that may open
+// windows (see container.NvidiaDescriptions), into aibox's folder, from which
+// podman takes them when it creates or starts a box. They are made anew every
+// time, so that they fit the driver that is installed now. A box without the
+// NVIDIA card needs neither.
+func (app *App) saveNvidiaDescriptions(savedBox box.Box) error {
+	if !container.SharesNvidia(savedBox, app.Host) {
+		return nil
+	}
+	failed := func(err error) error {
+		return fmt.Errorf("preparing the NVIDIA graphics card for box %q: %w; to use the box without it, "+
+			"switch the graphics card off with `aibox edit %s`", savedBox.Name, err, savedBox.Name)
+	}
+
+	app.Activity.Record("ran: %s", host.NvidiaCardDescriptionCommand)
+	toolkitDescription, err := app.DescribeNvidiaCard()
+	if err != nil {
+		return failed(err)
+	}
+	descriptions, err := container.NvidiaDescriptions(toolkitDescription)
+	if err != nil {
+		return failed(err)
+	}
+	for _, description := range descriptions {
+		app.Activity.Record("devices of the NVIDIA card that %s do not get: %s",
+			description.Boxes, strings.Join(description.LeftOut, ", "))
+		if err := app.Store.SaveDeviceDescription(description.FileName, description.Content); err != nil {
+			return failed(err)
 		}
 	}
 	return nil

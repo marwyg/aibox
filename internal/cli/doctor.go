@@ -141,7 +141,7 @@ func (app *App) checkGraphicsCard() finding {
 	switch {
 	case app.Host.NvidiaDriverLoaded && !app.Host.NvidiaContainerToolkitReady:
 		return finding{levelNote, "Graphics card: NVIDIA driver found, but podman cannot use it yet.",
-			"Set up the NVIDIA Container Toolkit (on Fedora):\n\n" +
+			"Install the NVIDIA Container Toolkit (on Fedora):\n\n" +
 				container.NvidiaToolkitSetupCommands +
 				"\naibox never runs sudo itself."}
 	case app.Host.NvidiaDriverLoaded:

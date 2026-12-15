@@ -55,8 +55,7 @@ const (
 	untestedGraphicsCardNote = "Untested: aibox has only been tried with the virtual graphics card of a " +
 		"test computer so far."
 
-	untestedNvidiaNote = "Untested: aibox has not been tried with an NVIDIA card yet. The box may " +
-		"also get devices that control monitors."
+	untestedNvidiaNote = "Untested: aibox has been tried with one NVIDIA card only so far."
 )
 
 // UntestedDesktopNote returns the note for a desktop that aibox was never tried
@@ -152,6 +151,39 @@ func GPUExposure(hostFacts host.Host) string {
 	return exposure
 }
 
+// nvidiaWindowsExposure says what a box gets when it has an NVIDIA card and may
+// open windows. Windows drawn by the card need two of its devices that control
+// monitors (see NvidiaDescriptions). The serial numbers were read in a box; that
+// a box can take over the screen follows from the rules of the Linux kernel and
+// was not tried, hence "may".
+const nvidiaWindowsExposure = "With windows, the box also gets the NVIDIA devices that control your " +
+	"monitors: programs in it can read their serial numbers and may take over the screen if your " +
+	"desktop crashes."
+
+// nvidiaWindowsPointer is the short form of nvidiaWindowsExposure for the
+// display setting, which has the longest notes of the menu already.
+const nvidiaWindowsPointer = "With the NVIDIA card, the box also gets its devices that control your " +
+	"monitors (see Graphics card)."
+
+// NvidiaWindowsExposure returns what a box with these settings gets in addition,
+// because it has the NVIDIA card and may open windows, or "" when that is not
+// so. The settings menu shows it at the graphics card setting.
+func NvidiaWindowsExposure(draft box.Box, hostFacts host.Host) string {
+	if !whatIsShared(draft, hostFacts).nvidiaWithWindows {
+		return ""
+	}
+	return nvidiaWindowsExposure
+}
+
+// NvidiaWindowsPointer is the short form of NvidiaWindowsExposure, for the
+// display setting.
+func NvidiaWindowsPointer(draft box.Box, hostFacts host.Host) string {
+	if !whatIsShared(draft, hostFacts).nvidiaWithWindows {
+		return ""
+	}
+	return nvidiaWindowsPointer
+}
+
 // Summary lists what a box can reach on this host, one short entry per topic, for
 // showing after the box was built. It describes what the box really gets, which
 // can be less than its settings ask for when the host does not offer it.
@@ -189,6 +221,11 @@ func Summary(resolvedBox box.Box, hostFacts host.Host) []string {
 
 	if len(shared.renderDevices) > 0 || shared.nvidia {
 		entry := "Graphics card: direct access to the graphics driver of your host computer."
+		if shared.nvidiaWithWindows {
+			// The short form of nvidiaWindowsExposure.
+			entry += " Because the box may open windows, it also gets the devices of the NVIDIA card " +
+				"that control your monitors."
+		}
 		if UntestedGraphicsCardNote(hostFacts) != "" {
 			entry += " Untested with this kind of card."
 		}

@@ -21,6 +21,6 @@
 --env=WAYLAND_DISPLAY=/run/aibox/wayland-0
 --shm-size=2g
 --device=/dev/dri/renderD128
---device=nvidia.com/gpu=all
+--device=aibox.local/nvidia-windows=all
 --security-opt=label=disable
 localhost/aibox-demo

@@ -254,6 +254,7 @@ Two habits that matter:
 | `~/.local/share/aibox/boxes/<name>/Containerfile` | The generated Containerfile, so you can read exactly what the box is built from. |
 | `~/.local/share/aibox/boxes/<name>/build.log` | Everything podman printed during the last build of the box. |
 | `~/.local/share/aibox/aibox.log` | The activity log (see below). |
+| `~/.local/share/aibox/devices/nvidia.json`, `nvidia-windows.json` | The NVIDIA graphics card as boxes get it: for boxes without windows without the devices that control monitors, for boxes that may open windows with them (see [SECURITY.md](SECURITY.md#graphics-card-gpu)). Written anew before a box with the card is created or started. |
 | `~/aibox/<name>/` | The shared folder (the location can be changed in the menu). |
 
 In podman, a box is the container `aibox-<name>`, the image `localhost/aibox-<name>` and the

@@ -166,7 +166,29 @@ fi
 in_box 'sudo rm ~/host-share/root-file'
 check "the box has its own process list" test "$(podman exec "$container" sh -c 'ls -d /proc/[0-9]* | wc -l')" -lt "$(ls -d /proc/[0-9]* | wc -l)"
 check "the box does not see the environment of this computer" sh -c "! podman exec '$container' printenv XDG_SESSION_ID"
-check "the box has no devices that control monitors" sh -c "! podman exec '$container' sh -c 'ls /dev/dri/card* 2>/dev/null | grep -q .'"
+# /dev/dri/card* belong to every graphics card, /dev/nvidia-modeset to NVIDIA's
+# driver. A box with an NVIDIA card and windows gets NVIDIA's own ones, because
+# windows drawn by the card need them (see docs/SECURITY.md). No box gets those
+# of another card.
+monitor_devices="$(podman exec "$container" sh -c 'ls /dev/dri/card* /dev/nvidia-modeset 2>/dev/null' | tr '\n' ' ')"
+if [ "$gpu" = "true" ] && [ "$display" != "off" ] && [ -e /proc/driver/nvidia/version ]; then
+	not_nvidia=""
+	for device in $monitor_devices; do
+		[ "$device" = "/dev/nvidia-modeset" ] && continue
+		driver="$(basename "$(readlink "/sys/class/drm/$(basename "$device")/device/driver")")"
+		[ "$driver" = "nvidia" ] || not_nvidia="${not_nvidia} ${device} (driver: ${driver})"
+	done
+	if [ -n "$monitor_devices" ] && [ -z "$not_nvidia" ]; then
+		pass "a box with windows gets the monitor devices of the NVIDIA card (${monitor_devices% }), and of no other card"
+	else
+		fail "a box with windows gets the monitor devices of the NVIDIA card, and of no other card" \
+			"in the box: ${monitor_devices:-none}; not NVIDIA's:${not_nvidia:- none}"
+	fi
+elif [ -z "$monitor_devices" ]; then
+	pass "the box has no devices that control monitors"
+else
+	fail "the box has no devices that control monitors" "in the box: ${monitor_devices}"
+fi
 echo "info  SELinux label of the box: $(podman exec "$container" cat /proc/1/attr/current 2>&1 | tr -d '\0')"
 echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts host.containers.internal' 2>&1 || echo 'not known')"
 
@@ -261,6 +283,18 @@ if [ "$gpu" = "true" ]; then
 	check "a render device is usable by the box user" in_box 'for device in /dev/dri/renderD*; do test -r "$device" && test -w "$device" && exit 0; done; exit 1'
 	if [ -e /proc/driver/nvidia/version ]; then
 		check "nvidia-smi works in the box" in_box 'nvidia-smi'
+		# The box gets only some of the card's devices (see docs/SECURITY.md).
+		# CUDA is what AI work needs; libcuda comes from the host with the driver.
+		check "CUDA works in the box" in_box "python3 -c '
+import ctypes, sys
+cuda = ctypes.CDLL(\"libcuda.so.1\")
+context, memory, device = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_int()
+for status in (cuda.cuInit(0), cuda.cuDeviceGet(ctypes.byref(device), 0),
+               cuda.cuCtxCreate_v2(ctypes.byref(context), 0, device),
+               cuda.cuMemAlloc_v2(ctypes.byref(memory), 64 * 1024 * 1024)):
+    if status != 0:
+        sys.exit(\"CUDA error %d\" % status)
+'"
 	fi
 elif [ "$test_gpu" = "false" ]; then
 	skip "GPU (this computer has no graphics card)"

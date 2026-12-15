@@ -62,9 +62,10 @@ type Host struct {
 	// host with an NVIDIA card usually has render devices as well, so both can be
 	// true. An NVIDIA card that runs on the community driver "nouveau" has only
 	// its render device, and this field is false.
-	// NvidiaContainerToolkitReady is true when the NVIDIA Container Toolkit has
-	// generated a CDI specification, which podman needs to pass an NVIDIA GPU into
-	// a container. Without it, aibox can only explain how to set it up.
+	// NvidiaContainerToolkitReady is true when the program of the NVIDIA Container
+	// Toolkit, nvidia-ctk, is installed. aibox asks it which devices and libraries
+	// the NVIDIA GPU needs in a box (see DescribeNvidiaCard). Without it, aibox can
+	// only explain how to install it.
 	NvidiaDriverLoaded          bool
 	NvidiaContainerToolkitReady bool
 

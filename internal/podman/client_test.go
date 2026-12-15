@@ -10,6 +10,9 @@ import (
 	"testing"
 )
 
+// testDeviceDirectory stands for aibox's folder of device descriptions.
+const testDeviceDirectory = "/home/anna/.local/share/aibox/devices"
+
 // readSample returns a file from testdata/. The samples have the shape of what
 // podman 5 prints.
 func readSample(t *testing.T, fileName string) string {
@@ -45,16 +48,17 @@ func TestEachOperationRunsTheRightPodmanCommand(t *testing.T) {
 			want: Call{Mode: Streamed, Arguments: []string{"build", "--tag", "localhost/aibox-demo", "--file", "/data/boxes/demo/Containerfile", "/data/boxes/demo"}},
 		},
 		{
-			name: "CreateContainer puts create in front of the flags and the image, which it passes on unchanged",
+			name: "CreateContainer puts create and aibox's device folder in front of the flags and the image, which it passes on unchanged",
 			operate: func(client Client) error {
 				return client.CreateContainer([]string{"--name=aibox-demo", "localhost/aibox-demo"})
 			},
-			want: Call{Mode: Captured, Arguments: []string{"create", "--name=aibox-demo", "localhost/aibox-demo"}},
+			want: Call{Mode: Captured, Arguments: []string{"create", "--cdi-spec-dir=" + testDeviceDirectory, "--name=aibox-demo", "localhost/aibox-demo"}},
 		},
 		{
-			name:    "StartContainer",
+			// The devices of a box are read at every start; see deviceDescriptionFlag.
+			name:    "StartContainer gives podman aibox's device folder",
 			operate: func(client Client) error { return client.StartContainer("aibox-demo") },
-			want:    Call{Mode: Captured, Arguments: []string{"start", "aibox-demo"}},
+			want:    Call{Mode: Captured, Arguments: []string{"start", "--cdi-spec-dir=" + testDeviceDirectory, "aibox-demo"}},
 		},
 		{
 			name:    "StopContainer",
@@ -131,7 +135,7 @@ func TestEachOperationRunsTheRightPodmanCommand(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			fake := &FakeRunner{}
 
-			if err := testCase.operate(NewClient(fake)); err != nil {
+			if err := testCase.operate(NewClient(fake, testDeviceDirectory)); err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
 			if len(fake.Calls) != 1 {
@@ -182,7 +186,7 @@ func TestEachOperationExplainsAFailureOfPodman(t *testing.T) {
 			// An empty prefix matches every call. 125 is podman's status for its own failures.
 			fake.Respond(nil, "", podmanFailure(125, "Error: the storage is broken"))
 
-			err := testCase.operate(NewClient(fake))
+			err := testCase.operate(NewClient(fake, testDeviceDirectory))
 
 			if err == nil {
 				t.Fatal("got no error although podman failed")
@@ -201,7 +205,7 @@ func TestVersionRemovesTheLineEnd(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"version"}, "5.8.9\n", nil)
 
-	version, err := NewClient(fake).Version()
+	version, err := NewClient(fake, testDeviceDirectory).Version()
 
 	if err != nil || version != "5.8.9" {
 		t.Errorf("got %q and error %v, want \"5.8.9\"", version, err)
@@ -229,7 +233,7 @@ func TestEnterContainerTreatsTheExitStatusOfTheShellAsNormal(t *testing.T) {
 			fake := &FakeRunner{}
 			fake.Respond([]string{"exec"}, "", podmanFailure(testCase.exitCode, ""))
 
-			shellStatus, err := NewClient(fake).EnterContainer("aibox-demo", "anna", "/home/anna")
+			shellStatus, err := NewClient(fake, testDeviceDirectory).EnterContainer("aibox-demo", "anna", "/home/anna")
 
 			if gotError := err != nil; gotError != testCase.wantError {
 				t.Errorf("exit status %d: got error %v, want an error: %v", testCase.exitCode, err, testCase.wantError)
@@ -245,7 +249,7 @@ func TestEnterContainerReportsThatPodmanCouldNotBeStarted(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"exec"}, "", errors.New("the podman program was not found"))
 
-	_, err := NewClient(fake).EnterContainer("aibox-demo", "anna", "/home/anna")
+	_, err := NewClient(fake, testDeviceDirectory).EnterContainer("aibox-demo", "anna", "/home/anna")
 
 	if err == nil || !strings.Contains(err.Error(), "was not found") {
 		t.Errorf("got %v, want the error of the runner", err)
@@ -256,7 +260,7 @@ func TestContainerStatesReadsTheListFromPodman(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"ps"}, readSample(t, "ps-aibox.json"), nil)
 
-	states, err := NewClient(fake).ContainerStates()
+	states, err := NewClient(fake, testDeviceDirectory).ContainerStates()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +283,7 @@ func TestContainersReadsTheFingerprintOfTheSettings(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"ps"}, readSample(t, "ps-aibox.json"), nil)
 
-	containers, err := NewClient(fake).Containers()
+	containers, err := NewClient(fake, testDeviceDirectory).Containers()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +320,7 @@ func TestContainerState(t *testing.T) {
 			fake := &FakeRunner{}
 			fake.Respond([]string{"ps"}, testCase.podmanOutput, nil)
 
-			state, err := NewClient(fake).ContainerState(testCase.containerName)
+			state, err := NewClient(fake, testDeviceDirectory).ContainerState(testCase.containerName)
 
 			if err != nil {
 				t.Fatal(err)
@@ -331,7 +335,7 @@ func TestContainerState(t *testing.T) {
 func TestContainerStateQuotesTheNameForTheFilter(t *testing.T) {
 	fake := &FakeRunner{}
 
-	if _, err := NewClient(fake).ContainerState("my.box"); err != nil {
+	if _, err := NewClient(fake, testDeviceDirectory).ContainerState("my.box"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -346,7 +350,7 @@ func TestContainerListThatIsNotJSONIsAnError(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"ps"}, "CONTAINER ID  IMAGE  COMMAND\n", nil)
 
-	_, err := NewClient(fake).ContainerStates()
+	_, err := NewClient(fake, testDeviceDirectory).ContainerStates()
 
 	if err == nil || !strings.Contains(err.Error(), "reading the container list that podman printed") {
 		t.Errorf("got %v, want an error about the unreadable list", err)
@@ -357,7 +361,7 @@ func TestPublishedHostPorts(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"ps"}, readSample(t, "ps-all.json"), nil)
 
-	ports, err := NewClient(fake).PublishedHostPorts()
+	ports, err := NewClient(fake, testDeviceDirectory).PublishedHostPorts()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +383,7 @@ func TestPublishedHostPortsWithoutContainers(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"ps"}, "[]\n", nil)
 
-	ports, err := NewClient(fake).PublishedHostPorts()
+	ports, err := NewClient(fake, testDeviceDirectory).PublishedHostPorts()
 
 	if err != nil || len(ports) != 0 {
 		t.Errorf("got %v and error %v, want no ports", ports, err)
@@ -390,7 +394,7 @@ func TestRemoveVolumeAcceptsAMissingVolume(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"volume", "rm"}, "", podmanFailure(1, "Error: no volume with name \"aibox-demo-home\" found: no such volume"))
 
-	if err := NewClient(fake).RemoveVolume("aibox-demo-home"); err != nil {
+	if err := NewClient(fake, testDeviceDirectory).RemoveVolume("aibox-demo-home"); err != nil {
 		t.Errorf("removing a missing volume failed: %v", err)
 	}
 }
@@ -399,7 +403,7 @@ func TestRemoveVolumeRefusesAVolumeInUse(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"volume", "rm"}, "", podmanFailure(2, "Error: volume aibox-demo-home is being used by the following container(s): 9f2c4b7d1e3a: volume is being used"))
 
-	err := NewClient(fake).RemoveVolume("aibox-demo-home")
+	err := NewClient(fake, testDeviceDirectory).RemoveVolume("aibox-demo-home")
 
 	if err == nil || !strings.Contains(err.Error(), "is being used") {
 		t.Errorf("got %v, want podman's message that the volume is in use", err)
@@ -423,7 +427,7 @@ func TestExistsReadsTheExitStatus(t *testing.T) {
 			fake := &FakeRunner{}
 			fake.Respond([]string{"image", "exists"}, "", testCase.podmanErr)
 			fake.Respond([]string{"volume", "exists"}, "", testCase.podmanErr)
-			client := NewClient(fake)
+			client := NewClient(fake, testDeviceDirectory)
 
 			imageExists, imageErr := client.ImageExists("localhost/aibox-demo")
 			volumeExists, volumeErr := client.VolumeExists("aibox-demo-home")
@@ -440,7 +444,7 @@ func TestExistsReadsTheExitStatus(t *testing.T) {
 
 func TestBuildFreshImageIgnoresEarlierBuilds(t *testing.T) {
 	fake := &FakeRunner{}
-	client := NewClient(fake)
+	client := NewClient(fake, testDeviceDirectory)
 
 	if err := client.BuildFreshImage("localhost/aibox-demo", "/boxes/demo/Containerfile", "/boxes/demo", io.Discard); err != nil {
 		t.Fatal(err)
@@ -457,7 +461,7 @@ func TestImageIDReturnsTheIdOfTheImageWithThisName(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"image", "inspect"}, "sha256:abc123\n", nil)
 
-	got, err := NewClient(fake).ImageID("localhost/aibox-demo")
+	got, err := NewClient(fake, testDeviceDirectory).ImageID("localhost/aibox-demo")
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -478,7 +482,7 @@ func TestImageIDIsEmptyWhenThereIsNoImage(t *testing.T) {
 	fake := &FakeRunner{}
 	fake.Respond([]string{"image", "exists"}, "", podmanFailure(1, ""))
 
-	got, err := NewClient(fake).ImageID("localhost/aibox-demo")
+	got, err := NewClient(fake, testDeviceDirectory).ImageID("localhost/aibox-demo")
 
 	if err != nil || got != "" {
 		t.Errorf("got %q and %v, want no id and no error", got, err)

@@ -1,0 +1,175 @@
+{
+  "cdiVersion": "0.7.0",
+  "containerEdits": {
+    "deviceNodes": [
+      {
+        "fileMode": 438,
+        "major": 195,
+        "minor": 254,
+        "path": "/dev/nvidia-modeset",
+        "permissions": "rwm"
+      },
+      {
+        "fileMode": 438,
+        "major": 507,
+        "path": "/dev/nvidia-uvm",
+        "permissions": "rwm"
+      },
+      {
+        "fileMode": 438,
+        "major": 507,
+        "minor": 1,
+        "path": "/dev/nvidia-uvm-tools",
+        "permissions": "rwm"
+      },
+      {
+        "fileMode": 438,
+        "major": 195,
+        "minor": 255,
+        "path": "/dev/nvidiactl",
+        "permissions": "rwm"
+      }
+    ],
+    "env": [
+      "NVIDIA_CTK_LIBCUDA_DIR=/usr/lib64",
+      "NVIDIA_VISIBLE_DEVICES=void"
+    ],
+    "futureField": {
+      "kept": true
+    },
+    "hooks": [
+      {
+        "hookName": "createContainer",
+        "path": "/usr/bin/nvidia-cdi-hook",
+        "args": [
+          "nvidia-cdi-hook",
+          "update-ldcache",
+          "--folder",
+          "/usr/lib64"
+        ],
+        "env": [
+          "NVIDIA_CTK_DEBUG=false"
+        ]
+      }
+    ],
+    "mounts": [
+      {
+        "hostPath": "/usr/lib64/libcuda.so.620.85.02",
+        "containerPath": "/usr/lib64/libcuda.so.620.85.02",
+        "options": [
+          "ro",
+          "nosuid",
+          "nodev",
+          "rbind",
+          "rprivate"
+        ]
+      },
+      {
+        "hostPath": "/usr/bin/nvidia-smi",
+        "containerPath": "/usr/bin/nvidia-smi",
+        "options": [
+          "ro",
+          "nosuid",
+          "nodev",
+          "rbind",
+          "rprivate"
+        ]
+      }
+    ]
+  },
+  "devices": [
+    {
+      "containerEdits": {
+        "deviceNodes": [
+          {
+            "fileMode": 438,
+            "major": 195,
+            "path": "/dev/nvidia0",
+            "permissions": "rwm"
+          },
+          {
+            "fileMode": 432,
+            "gid": 39,
+            "major": 226,
+            "minor": 1,
+            "path": "/dev/dri/card1",
+            "permissions": "rwm"
+          },
+          {
+            "fileMode": 438,
+            "gid": 105,
+            "major": 226,
+            "minor": 129,
+            "path": "/dev/dri/renderD129",
+            "permissions": "rwm"
+          }
+        ],
+        "hooks": [
+          {
+            "hookName": "createContainer",
+            "path": "/usr/bin/nvidia-cdi-hook",
+            "args": [
+              "nvidia-cdi-hook",
+              "create-symlinks",
+              "--link",
+              "../card1::/dev/dri/by-path/pci-0000:01:00.0-card",
+              "--link",
+              "../renderD129::/dev/dri/by-path/pci-0000:01:00.0-render"
+            ],
+            "env": [
+              "NVIDIA_CTK_DEBUG=false"
+            ]
+          }
+        ]
+      },
+      "name": "0"
+    },
+    {
+      "containerEdits": {
+        "deviceNodes": [
+          {
+            "fileMode": 438,
+            "major": 195,
+            "path": "/dev/nvidia0",
+            "permissions": "rwm"
+          },
+          {
+            "fileMode": 432,
+            "gid": 39,
+            "major": 226,
+            "minor": 1,
+            "path": "/dev/dri/card1",
+            "permissions": "rwm"
+          },
+          {
+            "fileMode": 438,
+            "gid": 105,
+            "major": 226,
+            "minor": 129,
+            "path": "/dev/dri/renderD129",
+            "permissions": "rwm"
+          }
+        ],
+        "hooks": [
+          {
+            "hookName": "createContainer",
+            "path": "/usr/bin/nvidia-cdi-hook",
+            "args": [
+              "nvidia-cdi-hook",
+              "create-symlinks",
+              "--link",
+              "../card1::/dev/dri/by-path/pci-0000:01:00.0-card",
+              "--link",
+              "../renderD129::/dev/dri/by-path/pci-0000:01:00.0-render"
+            ],
+            "env": [
+              "NVIDIA_CTK_DEBUG=false"
+            ]
+          }
+        ]
+      },
+      "name": "all"
+    }
+  ],
+  "kind": "aibox.local/nvidia-windows"
+}

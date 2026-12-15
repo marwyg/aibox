@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,13 +65,19 @@ func newTestApp(t *testing.T) *testApp {
 			return "", false, picker.ErrNoTerminal
 		},
 		CanBind: func(int) bool { return true },
+		// Only a host with an NVIDIA card has a reason to ask the toolkit. The
+		// tests about NVIDIA give their own answer (see nvidia_test.go).
+		DescribeNvidiaCard: func() ([]byte, error) {
+			t.Error("aibox asked the NVIDIA Container Toolkit, but the box gets no NVIDIA card")
+			return nil, errors.New("no NVIDIA card")
+		},
 		// The built-in agents; the user's file, in the temporary home directory, does not exist.
 		Agents:      builtinAgentsFor(homeDirectory),
 		Activity:    activitylog.New(test.activity, 4711, func() time.Time { return time.Date(2026, 11, 27, 14, 0, 0, 0, time.UTC) }),
 		ErrorOutput: test.errorOutput,
 	}
 	// Every test runs podman through the same watcher as the real program.
-	test.Podman = podman.NewClient(test.WatchPodman(test.podman))
+	test.Podman = podman.NewClient(test.WatchPodman(test.podman), test.Store.DeviceDescriptionDirectory())
 	// The fake podman answers every question with "yes" unless told otherwise.
 	// Asked whether the home volume of a new box exists already, the true answer
 	// on a fresh computer is "no", which podman gives as exit status 1.
@@ -569,7 +576,7 @@ func TestEnterStartsAStoppedBoxAndOpensAShellAsTheBoxUser(t *testing.T) {
 
 	test.mustRun(t, "enter", "webshop")
 
-	assertContains(t, test.lastCall(t, "start").String(), "start aibox-webshop")
+	assertContains(t, test.lastCall(t, "start").String(), " aibox-webshop")
 	shell := test.lastCall(t, "exec")
 	if shell.Mode != podman.Interactive {
 		t.Errorf("the shell must be interactive, got %s", shell.Mode)
@@ -1922,7 +1929,8 @@ func TestDoctorExplainsTheNvidiaSetup(t *testing.T) {
 
 	test.mustRun(t, "doctor")
 
-	assertContains(t, test.output.String(), "nvidia-ctk cdi generate")
+	assertContains(t, test.output.String(), "Install the NVIDIA Container Toolkit")
+	assertContains(t, test.output.String(), "sudo dnf install nvidia-container-toolkit")
 }
 
 func TestCreateRefusesASettingsFileWithAMisspelledSetting(t *testing.T) {

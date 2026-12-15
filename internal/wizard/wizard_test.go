@@ -442,6 +442,17 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	x11.Draft.Name = "demo"
 	x11.Draft.Display = box.DisplayX11
 
+	// An NVIDIA card on a desktop that does not keep programs apart, with windows
+	// and the graphics card on: both settings speak of the devices that control
+	// monitors, besides SELinux and the untested marks.
+	nvidiaWithWindows := createOptions()
+	nvidiaWithWindows.Host.Desktop = "Hyprland"
+	nvidiaWithWindows.Host.SELinuxEnforcing = true
+	nvidiaWithWindows.Host.NvidiaDriverLoaded = true
+	nvidiaWithWindows.Host.NvidiaContainerToolkitReady = true
+	nvidiaWithWindows.Draft.Display = box.DisplayWayland
+	nvidiaWithWindows.Draft.GPU = true
+
 	// The confirm action of a running box has the longest text of all.
 	runningBox := editOptions()
 	runningBox.BoxIsRunning = true
@@ -450,6 +461,7 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 		"create": createOptions(), "create with SELinux": fedoraDesktop,
 		"edit": editOptions(), "edit of a running box": runningBox, "setup": setupOptions(),
 		"create on KDE Plasma": kde, "create on an X11 desktop": x11,
+		"create with an NVIDIA card and windows": nvidiaWithWindows,
 	} {
 		everyScreen(t, options, 80, 24, func(screenName string, session *testSession) {
 			if height := len(session.lines()); height > 24 {

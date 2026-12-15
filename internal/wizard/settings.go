@@ -264,11 +264,14 @@ func allSettings(catalog agents.Catalog) []setting {
 				"for 3D programs or for running AI models locally.",
 			hostNote: graphicsCardNote,
 			choices: func(draft box.Box, hostFacts host.Host) []choice {
+				// With an NVIDIA card, what the box gets also depends on the display setting.
+				withCard := followedBy(container.GPUExposure(hostFacts),
+					container.NvidiaWindowsExposure(withGPU(draft), hostFacts))
 				return []choice{
 					{
 						label:        "Yes",
 						description:  "Programs in the box can use the graphics card.",
-						securityNote: container.GPUExposure(hostFacts),
+						securityNote: withCard,
 						current:      draft.GPU,
 						choose:       func(draft *box.Box) { draft.GPU = true },
 					},
@@ -435,13 +438,34 @@ func forwardedPortsValue(draft box.Box, _ host.Host) string {
 	return counted(draft.PortCount, "port") + " (chosen when the box is built)"
 }
 
+// followedBy adds a sentence to a text, with a space between them. An empty
+// sentence adds nothing.
+func followedBy(text, sentence string) string {
+	if sentence == "" {
+		return text
+	}
+	return text + " " + sentence
+}
+
+// withGPU is the draft as it would be with the graphics card switched on.
+func withGPU(draft box.Box) box.Box {
+	draft.GPU = true
+	return draft
+}
+
+// withDisplay is the draft as it would be with this display setting.
+func withDisplay(draft box.Box, display box.Display) box.Box {
+	draft.Display = display
+	return draft
+}
+
 func graphicsCardNote(hostFacts host.Host) string {
 	switch {
 	case !hostFacts.HasGPU():
 		return "No graphics card was found on your host computer."
 	case hostFacts.NvidiaDriverLoaded && !hostFacts.NvidiaContainerToolkitReady:
-		return "Your host computer uses the NVIDIA driver, but the NVIDIA Container Toolkit is not set " +
-			"up. Until it is, the box is created without access to the NVIDIA card. " +
+		return "Your host computer uses the NVIDIA driver, but the NVIDIA Container Toolkit is not " +
+			"installed. Until it is, the box is created without access to the NVIDIA card. " +
 			"`aibox doctor` shows the steps."
 	}
 	return ""
@@ -496,10 +520,12 @@ func displayChoices(draft box.Box, hostFacts host.Host) []choice {
 			label:       candidate.label,
 			description: candidate.description,
 			hostNote:    missingDisplayServer(candidate.display, hostFacts),
-			// What a display setting exposes depends on the desktop of this computer.
-			securityNote: container.DisplayExposure(candidate.display, hostFacts),
-			current:      isCurrent,
-			choose:       func(draft *box.Box) { draft.Display = candidate.display },
+			// What a display setting exposes depends on the desktop of this computer,
+			// and with an NVIDIA card also on the graphics card setting.
+			securityNote: followedBy(container.DisplayExposure(candidate.display, hostFacts),
+				container.NvidiaWindowsPointer(withDisplay(draft, candidate.display), hostFacts)),
+			current: isCurrent,
+			choose:  func(draft *box.Box) { draft.Display = candidate.display },
 		})
 	}
 	return keepUnknownValue(choices, string(draft.Display))

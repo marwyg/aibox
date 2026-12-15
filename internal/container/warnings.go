@@ -6,10 +6,11 @@ import (
 )
 
 // NvidiaToolkitSetupCommands are the commands that make an NVIDIA graphics card
-// usable for podman on Fedora, one per line, indented for showing to the user.
+// usable for boxes on Fedora, one per line, indented for showing to the user.
+// Installing the toolkit is enough: aibox asks its program for the description
+// of the card every time it needs one (see NvidiaDescriptions).
 const NvidiaToolkitSetupCommands = "" +
-	"    sudo dnf install nvidia-container-toolkit\n" +
-	"    sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml\n"
+	"    sudo dnf install nvidia-container-toolkit\n"
 
 // Warnings returns notes for the user about settings of the box that cannot take
 // effect on this host. Each note says what is missing and what to do about it.
@@ -58,9 +59,9 @@ func Warnings(resolvedBox box.Box, hostFacts host.Host) []string {
 
 	if resolvedBox.GPU && hostFacts.NvidiaDriverLoaded && !shared.nvidia {
 		warnings = append(warnings,
-			"Your host computer has an NVIDIA graphics card, but the NVIDIA Container Toolkit has not "+
-				"described it to podman yet (no CDI specification was found), "+
-				"so the box cannot use NVIDIA's driver. To set it up on Fedora, run:\n"+
+			"Your host computer has an NVIDIA graphics card, but the NVIDIA Container Toolkit is not "+
+				"installed (its program nvidia-ctk was not found), "+
+				"so the box cannot use NVIDIA's driver. To install it on Fedora, run:\n"+
 				"\n"+
 				NvidiaToolkitSetupCommands+
 				"\n"+

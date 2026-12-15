@@ -91,7 +91,7 @@ func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 		{"Sway", sway, box.DisplayWayland, "Untested: aibox has not been tried on this desktop yet", ""},
 		{"an X11 desktop", x11Host(), box.DisplayX11, "Untested: aibox has not been tried on this desktop yet", "Untested"},
 		{"a real AMD card", realCard, box.DisplayWayland, "", "only been tried with the virtual graphics card"},
-		{"an NVIDIA card", nvidiaHost(), box.DisplayWayland, "", "not been tried with an NVIDIA card yet"},
+		{"an NVIDIA card", nvidiaHost(), box.DisplayWayland, "", "tried with one NVIDIA card only so far"},
 		// Over SSH nothing is known about the desktop, so nothing is claimed about it.
 		{"no desktop session", hostWithoutDesktop(), box.DisplayWayland, "", ""},
 	} {

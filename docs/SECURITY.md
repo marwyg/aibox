@@ -123,11 +123,34 @@ For AMD and Intel cards, only the devices for rendering are passed, not the ones
 monitors. This was checked with the virtual graphics card of a test computer; real AMD and
 Intel cards are **untested**.
 
-For NVIDIA cards, aibox asks for the card by the name that the NVIDIA Container Toolkit
-defines, and the toolkit decides which devices and libraries the box gets. That can include
-devices that control monitors. NVIDIA cards are **untested**, so this page makes no promise
-about them. SELinux confinement is switched off for such a box, as NVIDIA's
-own documentation requires.
+For NVIDIA cards, aibox asks the NVIDIA Container Toolkit which devices and libraries the card
+needs, every time it creates or starts such a box. The toolkit's answer includes two devices
+that control monitors: `/dev/dri/card1` (or another number) and `/dev/nvidia-modeset`. With
+them, a program in the box can read the model and serial number of your monitors. It may also
+be able to take over the screen at a moment when your desktop does not hold it, for example
+after the desktop crashed, and show anything, such as a fake login screen. That last part
+follows from how Linux hands out the screen and was not tried.
+
+- **A box without windows** gets only the devices that computing and drawing need:
+  `/dev/nvidia0` (one per card), `/dev/nvidiactl`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`
+  and the render device. CUDA, Vulkan and OpenGL work in it. The one thing that does not work
+  is Vulkan driving a monitor directly (`VK_KHR_display`), which a box has no use for;
+  `vulkaninfo` stops with an error at that point.
+- **A box that may open windows** gets the two devices that control monitors as well, because
+  windows drawn by the card need them: without `/dev/dri/card1`, NVIDIA's OpenGL cannot find
+  the card your desktop draws on and programs fall back to drawing in software; without
+  `/dev/nvidia-modeset`, Vulkan programs crash. The settings menu says so at the graphics card
+  setting when both settings are switched on.
+
+Every other device of the card is left out of both, also one that a later driver may add, and
+the activity log names what was left out. The libraries and programs of the driver are passed
+as the toolkit describes them. Podman is told to take the description of the card from
+aibox's folder only (`~/.local/share/aibox/devices`), not from `/etc/cdi` or `/var/run/cdi`,
+where the toolkit keeps its own, which gives a box every device.
+
+This was checked with one card, an RTX 5070 Ti with driver 620 on Fedora 45 and Hyprland, in a
+box with windows and in one without. Other NVIDIA cards are **untested**. SELinux confinement
+is switched off for a box with an NVIDIA card, as NVIDIA's own documentation requires.
 
 ### Forwarded ports
 

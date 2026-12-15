@@ -21,6 +21,7 @@ import (
 //	<DataDirectory>/boxes/<name>/Containerfile the Containerfile generated for it
 //	<DataDirectory>/boxes/<name>/build.log     everything podman printed while building it
 //	<DataDirectory>/aibox.log                  the activity log (see package activitylog)
+//	<DataDirectory>/devices/nvidia*.json       the NVIDIA graphics card as boxes get it
 type Store struct {
 	ConfigDirectory string
 	DataDirectory   string
@@ -75,6 +76,18 @@ func (store Store) ActivityLogPath() string {
 	return filepath.Join(store.DataDirectory, "aibox.log")
 }
 
+// DeviceDescriptionDirectory is the folder from which podman takes the
+// descriptions of devices for boxes, such as the NVIDIA graphics card, instead of
+// the folders /etc/cdi and /var/run/cdi of the host (see podman.Client).
+func (store Store) DeviceDescriptionDirectory() string {
+	return filepath.Join(store.DataDirectory, "devices")
+}
+
+// DeviceDescriptionPath is the path of one file in DeviceDescriptionDirectory.
+func (store Store) DeviceDescriptionPath(fileName string) string {
+	return filepath.Join(store.DeviceDescriptionDirectory(), fileName)
+}
+
 // BuildLogPath is the path of the file that holds podman's whole output from the
 // last build of one box.
 func (store Store) BuildLogPath(name string) string {
@@ -110,6 +123,17 @@ func (store Store) SaveBox(boxToSave Box) error {
 	}
 	if err := writeTOML(store.BoxSettingsPath(boxToSave.Name), boxToSave); err != nil {
 		return fmt.Errorf("saving box %q: %w", boxToSave.Name, err)
+	}
+	return nil
+}
+
+// SaveDeviceDescription writes a description of devices for boxes, such as the
+// NVIDIA graphics card as boxes get it (see container.NvidiaDescriptions), into
+// DeviceDescriptionDirectory. Podman may read the file at any moment, to start
+// another box; writeFile replaces it in one step, so podman never reads half of it.
+func (store Store) SaveDeviceDescription(fileName string, description []byte) error {
+	if err := writeFile(store.DeviceDescriptionPath(fileName), description); err != nil {
+		return fmt.Errorf("saving the description of devices %q: %w", fileName, err)
 	}
 	return nil
 }
