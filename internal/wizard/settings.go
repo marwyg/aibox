@@ -253,10 +253,9 @@ func allSettings(catalog agents.Catalog) []setting {
 			},
 		},
 		{
-			title: box.DisplaySettingTitle,
-			description: "Lets programs in the box show their windows on your desktop, for example a " +
-				"browser or an editor. Without it the box is used through the terminal only.",
-			choices: displayChoices,
+			title:       box.DisplaySettingTitle,
+			description: "Lets programs in the box show windows on your desktop, such as a browser.",
+			choices:     displayChoices,
 		},
 		{
 			title: "Graphics card (GPU)",
@@ -453,12 +452,6 @@ func withGPU(draft box.Box) box.Box {
 	return draft
 }
 
-// withDisplay is the draft as it would be with this display setting.
-func withDisplay(draft box.Box, display box.Display) box.Box {
-	draft.Display = display
-	return draft
-}
-
 func graphicsCardNote(hostFacts host.Host) string {
 	switch {
 	case !hostFacts.HasGPU():
@@ -520,12 +513,10 @@ func displayChoices(draft box.Box, hostFacts host.Host) []choice {
 			label:       candidate.label,
 			description: candidate.description,
 			hostNote:    missingDisplayServer(candidate.display, hostFacts),
-			// What a display setting exposes depends on the desktop of this computer,
-			// and with an NVIDIA card also on the graphics card setting.
-			securityNote: followedBy(container.DisplayExposure(candidate.display, hostFacts),
-				container.NvidiaWindowsPointer(withDisplay(draft, candidate.display), hostFacts)),
-			current: isCurrent,
-			choose:  func(draft *box.Box) { draft.Display = candidate.display },
+			// What a display setting exposes depends on the desktop of this computer.
+			securityNote: container.DisplayExposure(candidate.display, hostFacts),
+			current:      isCurrent,
+			choose:       func(draft *box.Box) { draft.Display = candidate.display },
 		})
 	}
 	return keepUnknownValue(choices, string(draft.Display))

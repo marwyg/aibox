@@ -10,8 +10,7 @@ import (
 // Summary shows them after a box was built.
 
 // SELinuxExposure is added wherever a setting makes aibox switch off SELinux for a box.
-const SELinuxExposure = "On your host computer aibox also has to switch off SELinux confinement for this " +
-	"box; the other container protections stay active."
+const SELinuxExposure = "aibox also switches off SELinux for this box; the other protections stay active."
 
 // SharedFolderExposure says what sharing a folder means. Running a file is not
 // the only way to run it: git reads the settings and hooks of a repository on
@@ -91,9 +90,8 @@ func DisplayExposure(display box.Display, hostFacts host.Host) string {
 	case box.DisplayWayland:
 		exposure = waylandExposure(hostFacts)
 	case box.DisplayWaylandAndX11:
-		exposure = waylandExposure(hostFacts) + " Through X11 they can also observe and control programs " +
-			"that still use X11, such as many Electron programs. If one of them is a terminal, " +
-			"they can run commands as you."
+		exposure = waylandExposure(hostFacts) + " Through X11 they can also watch and control older " +
+			"programs, such as many Electron apps; if one of them is a terminal, they can run commands as you."
 	case box.DisplayX11:
 		exposure = "Programs in the box can read every keystroke and every window on your desktop, " +
 			"including your browser, and can send input to other programs. This removes the " +
@@ -160,28 +158,16 @@ const nvidiaWindowsExposure = "With windows, the box also gets the NVIDIA device
 	"monitors: programs in it can read their serial numbers and may take over the screen if your " +
 	"desktop crashes."
 
-// nvidiaWindowsPointer is the short form of nvidiaWindowsExposure for the
-// display setting, which has the longest notes of the menu already.
-const nvidiaWindowsPointer = "With the NVIDIA card, the box also gets its devices that control your " +
-	"monitors (see Graphics card)."
-
 // NvidiaWindowsExposure returns what a box with these settings gets in addition,
 // because it has the NVIDIA card and may open windows, or "" when that is not
-// so. The settings menu shows it at the graphics card setting.
+// so. The settings menu shows it at the graphics card setting only: the notes of
+// the display setting fill the menu on some desktops already, and the sentence
+// starts with "With windows", so it reads right where it stands.
 func NvidiaWindowsExposure(draft box.Box, hostFacts host.Host) string {
 	if !whatIsShared(draft, hostFacts).nvidiaWithWindows {
 		return ""
 	}
 	return nvidiaWindowsExposure
-}
-
-// NvidiaWindowsPointer is the short form of NvidiaWindowsExposure, for the
-// display setting.
-func NvidiaWindowsPointer(draft box.Box, hostFacts host.Host) string {
-	if !whatIsShared(draft, hostFacts).nvidiaWithWindows {
-		return ""
-	}
-	return nvidiaWindowsPointer
 }
 
 // Summary lists what a box can reach on this host, one short entry per topic, for

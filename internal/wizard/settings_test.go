@@ -188,7 +188,7 @@ func TestDisplayChoicesOnAHeadlessHostInTheWizard(t *testing.T) {
 }
 
 func TestSELinuxIsMentionedOnlyWhereItIsActive(t *testing.T) {
-	const sentence = "switch off SELinux confinement"
+	const sentence = "switches off SELinux"
 
 	for _, enforcing := range []bool{true, false} {
 		hostFacts := waylandHost()
@@ -247,19 +247,19 @@ func TestGraphicsCardNotesAreShownInTheWizard(t *testing.T) {
 }
 
 // A box with an NVIDIA card gets the devices of the card that control monitors
-// only when it may open windows too, and the menu says so at both settings, and
-// nowhere else.
+// only when it may open windows too, and the menu says so at the graphics card
+// setting, and nowhere else. The display setting has no room for it on some
+// desktops (see TestTheMainMenuFitsInto24Lines).
 func TestTheMenuSaysWhenTheNvidiaCardComesWithItsMonitorDevices(t *testing.T) {
-	const atGraphicsCard = "With windows, the box also gets the NVIDIA devices that control your monitors: " +
+	const sentence = "With windows, the box also gets the NVIDIA devices that control your monitors: " +
 		"programs in it can read their serial numbers and may take over the screen if your desktop crashes."
-	const atWindows = "With the NVIDIA card, the box also gets its devices that control your monitors (see Graphics card)."
 
 	cases := []struct {
-		name          string
-		nvidia        bool
-		display       box.Display
-		gpu           bool
-		wantSentences bool
+		name         string
+		nvidia       bool
+		display      box.Display
+		gpu          bool
+		wantSentence bool
 	}{
 		{"NVIDIA card, windows and graphics card", true, box.DisplayWayland, true, true},
 		{"NVIDIA card, graphics card without windows", true, box.DisplayOff, true, false},
@@ -276,13 +276,11 @@ func TestTheMenuSaysWhenTheNvidiaCardComesWithItsMonitorDevices(t *testing.T) {
 			options.Draft.GPU = testCase.gpu
 			session := start(t, options)
 
-			for title, sentence := range map[string]string{"Graphics card (GPU)": atGraphicsCard, box.DisplaySettingTitle: atWindows} {
-				session.goTo(title)
-				if testCase.wantSentences {
-					session.expectText(sentence)
-				} else {
-					session.expectNoText("devices that control your monitors")
-				}
+			session.goTo("Graphics card (GPU)")
+			if testCase.wantSentence {
+				session.expectText(sentence)
+			} else {
+				session.expectNoText("devices that control your monitors")
 			}
 		})
 	}

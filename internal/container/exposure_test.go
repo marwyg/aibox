@@ -26,9 +26,9 @@ func TestDisplayExposureDependsOnTheDesktop(t *testing.T) {
 		{"says that KDE shares the clipboard", box.DisplayWayland, kde, "clipboard at any time"},
 		{"says that other Wayland desktops protect nothing", box.DisplayWayland, sway, "capture your screen"},
 		{"names every case when there is no desktop session", box.DisplayWayland, hostWithoutDesktop(), "depends on the desktop"},
-		{"adds what X11 programs on a Wayland desktop expose", box.DisplayWaylandAndX11, gnome, "still use X11"},
+		{"adds what X11 programs on a Wayland desktop expose", box.DisplayWaylandAndX11, gnome, "watch and control older programs, such as many Electron apps"},
 		{"says that an X11 desktop exposes everything", box.DisplayX11, x11Host(), "every keystroke"},
-		{"mentions SELinux where it is switched off", box.DisplayWayland, gnome, "switch off SELinux"},
+		{"mentions SELinux where it is switched off", box.DisplayWayland, gnome, "switches off SELinux"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
