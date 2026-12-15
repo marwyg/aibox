@@ -1781,22 +1781,32 @@ func TestDoctorMarksWhatAiboxWasNeverTriedWith(t *testing.T) {
 		wanted   []string
 		unwanted []string
 	}{
-		{"the tested computer", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"virtio_gpu"} },
+		{"the tested computer with GNOME", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"virtio_gpu"} },
 			[]string{"ok       Desktop: Wayland session found (GNOME).", "ok       Graphics card: found (driver: virtio_gpu)."},
 			[]string{"untested", "Untested"}},
+		{"the tested computer with Hyprland, an AMD and an NVIDIA card", func(hostFacts *host.Host) {
+			hostFacts.Desktop = "Hyprland"
+			hostFacts.RenderDevices = []string{"/dev/dri/renderD128", "/dev/dri/renderD129"}
+			hostFacts.GPUDrivers = []string{"amdgpu", "nvidia"}
+			hostFacts.NvidiaDriverLoaded, hostFacts.NvidiaContainerToolkitReady = true, true
+		}, []string{
+			"note     Desktop: Wayland session found (Hyprland).", "capture your screen, read the clipboard",
+			"ok       Graphics card: NVIDIA card found and ready for podman.",
+		}, []string{"untested", "Untested"}},
 		{"KDE Plasma", func(hostFacts *host.Host) { hostFacts.Desktop = "KDE" },
 			[]string{"note     Desktop: Wayland session found (KDE), untested with aibox.", "a box may be able to do more", "scripts/host-test.sh"},
 			[]string{"ok       Desktop"}},
-		{"Hyprland", func(hostFacts *host.Host) { hostFacts.Desktop = "Hyprland" },
-			[]string{"note     Desktop: Wayland session found (Hyprland), untested with aibox.", "capture your screen"}, nil},
+		{"Sway", func(hostFacts *host.Host) { hostFacts.Desktop = "sway" },
+			[]string{"note     Desktop: Wayland session found (sway), untested with aibox.", "capture your screen"}, nil},
 		{"an X11 desktop", func(hostFacts *host.Host) {
 			hostFacts.WaylandSocket, hostFacts.X11Socket, hostFacts.X11Display = "", "/tmp/.X11-unix/X0", ":0"
 		}, []string{"note     Desktop: X11 session found, untested with aibox."}, nil},
-		{"a real graphics card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"amdgpu"} },
-			[]string{"ok       Graphics card: found (driver: amdgpu), untested with aibox."}, nil},
-		{"an NVIDIA card", func(hostFacts *host.Host) {
-			hostFacts.NvidiaDriverLoaded, hostFacts.NvidiaContainerToolkitReady = true, true
-		}, []string{"Graphics card: NVIDIA card found and ready for podman, untested with aibox."}, nil},
+		{"an AMD card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"amdgpu"} },
+			[]string{"ok       Graphics card: found (driver: amdgpu)."}, []string{"untested"}},
+		{"an Intel card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"i915"} },
+			[]string{"ok       Graphics card: found (driver: i915), untested with aibox."}, nil},
+		{"an NVIDIA card on the community driver", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"nouveau"} },
+			[]string{"ok       Graphics card: found (driver: nouveau), untested with aibox."}, nil},
 	} {
 		test := newTestApp(t)
 		test.podman.Respond([]string{"version"}, "5.8.9\n", nil)

@@ -37,9 +37,11 @@ const NetworkExposure = "Programs in the box can reach the internet, the devices
 const NetworkReminder = "Like every box, it can reach the internet and your local network; " +
 	"aibox cannot restrict that yet."
 
-// aibox is an alpha version that has run with real containers on one kind of
-// computer only: GNOME on Wayland with the virtual graphics card of a test
-// computer. What it says about anything else was never checked on real hardware.
+// aibox is an alpha version that has run with real containers on two computers
+// only: one with GNOME on Wayland and the virtual graphics card of a virtual
+// machine, and one with Hyprland on Wayland and both an AMD and an NVIDIA card
+// (see host.DesktopIsTested and host.GraphicsCardIsTested). What it says about
+// anything else was never checked on real hardware.
 // Such a statement is marked with the word "untested", always the same word, at
 // the place where the user reads it. A mark goes away when the case was tested.
 const (
@@ -51,10 +53,7 @@ const (
 	untestedKDENote = untestedDesktopNote + " A box may be able to do more here, up to sending " +
 		"keystrokes to other programs."
 
-	untestedGraphicsCardNote = "Untested: aibox has only been tried with the virtual graphics card of a " +
-		"test computer so far."
-
-	untestedNvidiaNote = "Untested: aibox has been tried with one NVIDIA card only so far."
+	untestedGraphicsCardNote = "Untested: aibox has not been tried with this kind of graphics card yet."
 )
 
 // UntestedDesktopNote returns the note for a desktop that aibox was never tried
@@ -76,8 +75,6 @@ func UntestedGraphicsCardNote(hostFacts host.Host) string {
 	switch {
 	case !hostFacts.HasGPU(), hostFacts.GraphicsCardIsTested():
 		return ""
-	case hostFacts.NvidiaDriverLoaded:
-		return untestedNvidiaNote
 	}
 	return untestedGraphicsCardNote
 }
@@ -131,9 +128,11 @@ func waylandExposure(hostFacts host.Host) string {
 			"read or replace the clipboard at any time, including passwords you copy. They " +
 			"cannot see other windows or read keys typed into other programs."
 	}
+	// Tried on Hyprland: a box took a picture of both monitors, typed into
+	// another window and saw the clipboard, without a window of its own.
 	return "This desktop does not keep programs apart the way GNOME and KDE Plasma do: programs " +
-		"in the box can capture your screen and send keystrokes to other programs, which amounts " +
-		"to control of your desktop session."
+		"in the box can capture your screen, read the clipboard and send keystrokes to other " +
+		"programs, which amounts to control of your desktop session."
 }
 
 // GPUExposure says what access to the graphics card means on this host.
@@ -239,7 +238,7 @@ func displaySummary(display box.Display, hostFacts host.Host) string {
 		summary = "programs in the box can show windows and read the clipboard at any time; " +
 			"they cannot see other windows or keystrokes."
 	default:
-		summary = "programs in the box can capture your screen and send keystrokes to other programs."
+		summary = "programs in the box can capture your screen, read the clipboard and send keystrokes to other programs."
 	}
 	if display == box.DisplayWaylandAndX11 {
 		summary += " Through X11 they can also observe and control programs that still use X11."
