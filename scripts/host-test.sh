@@ -243,11 +243,16 @@ case "$display" in
 	x11_socket="/tmp/.X11-unix/X$(in_box 'echo ${DISPLAY#:}' | cut -d. -f1)"
 	check "DISPLAY names a socket in the box" in_box "test -S '$x11_socket'"
 	check "the box can connect to the X11 socket" in_box "python3 -c '$connect_to_socket' '$x11_socket'"
-	check "the key of the X server is in the box, readable by the box user only" in_box 'test "$(stat -c "%U %a" "$XAUTHORITY")" = "$(id -un) 600"'
-	# This sends the first message of the X11 protocol with the key from the file
-	# that XAUTHORITY names; the server answers 1 for "accepted". Without a key,
-	# GNOME and KDE turn every program away.
-	check "the X server accepts the box user with the key that aibox copied in" in_box "python3 - '$x11_socket' <<'PYTHON'
+	# aibox copies the key of the X server into the box when the host computer has
+	# one (XAUTHORITY or ~/.Xauthority), as GNOME and KDE do. Some desktops, such
+	# as Hyprland, start Xwayland without a key and let in every program of the
+	# user instead ("SI:localuser" in `xhost`), which includes the box user.
+	if [ -f "${XAUTHORITY:-}" ] || [ -f "$HOME/.Xauthority" ]; then
+		check "the key of the X server is in the box, readable by the box user only" in_box 'test "$(stat -c "%U %a" "$XAUTHORITY")" = "$(id -un) 600"'
+		# This sends the first message of the X11 protocol with the key from the file
+		# that XAUTHORITY names; the server answers 1 for "accepted". Without a key,
+		# GNOME and KDE turn every program away.
+		check "the X server accepts the box user with the key that aibox copied in" in_box "python3 - '$x11_socket' <<'PYTHON'
 import os, socket, struct, sys
 
 def fields(data):
@@ -273,6 +278,16 @@ connection.connect(sys.argv[1])
 connection.sendall(struct.pack('<BxHHHHxx', 0x6c, 11, 0, len(name), len(key)) + padding(name) + padding(key))
 sys.exit(0 if connection.recv(1) == b'\\x01' else 'the X server refused the key')
 PYTHON"
+	else
+		echo "info  this host computer has no key of the X server; xhost says: $(DISPLAY="${DISPLAY:-}" xhost 2>&1 | tr '\n' ' ')"
+		check "the X server accepts the box user without a key" in_box "python3 - '$x11_socket' <<'PYTHON'
+import socket, struct, sys
+connection = socket.socket(socket.AF_UNIX)
+connection.connect(sys.argv[1])
+connection.sendall(struct.pack('<BxHHHHxx', 0x6c, 11, 0, 0, 0))
+sys.exit(0 if connection.recv(1) == b'\\x01' else 'the X server refused the box user')
+PYTHON"
+	fi
 	;;
 esac
 [ "$display" = "off" ] && skip "display (switched off for this box)"
