@@ -34,8 +34,9 @@ This is the menu, with the settings a box has today:
 
 ![The settings menu of aibox: one row per setting with its value, an explanation of the highlighted setting, and the actions "Save defaults" and "Cancel".](docs/images/menu.png)
 
-> **aibox is an alpha version.** It has run with real containers on three computers only:
-> one with Fedora 44, GNOME on Wayland and podman 5.8, and two with Fedora 45, Hyprland, podman
+> **aibox is an alpha version.** It has run with real containers on four computers only:
+> one with Fedora 44, GNOME on Wayland and podman 5.8, one with Kubuntu 26.04, KDE Plasma on
+> Wayland and podman 5.7, and two with Fedora 45, Hyprland, podman
 > 6.2 and AMD, NVIDIA and Intel graphics cards. Whatever it says about other desktops and graphics cards is
 > marked as **untested**. [What that means](docs/MANUAL.md#what-is-tested)
 

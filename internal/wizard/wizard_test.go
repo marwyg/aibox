@@ -428,8 +428,7 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	fedoraDesktop := createOptions()
 	fedoraDesktop.Host.SELinuxEnforcing = true
 
-	// KDE Plasma has the longest note of the display setting: SELinux, and that
-	// it is untested, with the warning.
+	// KDE Plasma has the longest note of the display setting.
 	kde := createOptions()
 	kde.Host.Desktop = "KDE"
 	kde.Host.SELinuxEnforcing = true
@@ -557,11 +556,11 @@ func TestEscLeavesAtOnceWhenNothingWasChanged(t *testing.T) {
 }
 
 func TestTheMenuMarksAnUntestedDesktop(t *testing.T) {
-	kde := createOptions()
-	kde.Host.Desktop = "KDE"
-	session := start(t, kde)
+	sway := createOptions()
+	sway.Host.Desktop = "sway"
+	session := start(t, sway)
 	session.goTo(box.DisplaySettingTitle)
-	session.expectText("Untested: aibox has not been tried on this desktop yet", "may be able to do more here")
+	session.expectText("Untested: aibox has not been tried on this desktop yet")
 
 	// GNOME on Wayland is what aibox was tested on.
 	session = start(t, createOptions())

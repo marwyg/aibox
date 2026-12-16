@@ -95,7 +95,7 @@ func (app *App) checkPodman() finding {
 func (app *App) checkDisplay() finding {
 	switch {
 	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandProtectsNothing:
-		warning := "This desktop does not keep programs apart the way GNOME and KDE Plasma do: a box that may\n" +
+		warning := "This desktop does not keep programs apart the way GNOME does: a box that may\n" +
 			"open windows can capture your screen, read the clipboard and send keystrokes to other\n" +
 			"programs. aibox therefore does not recommend letting boxes open windows here."
 		if app.Host.DesktopIsTested() {
@@ -104,14 +104,13 @@ func (app *App) checkDisplay() finding {
 		}
 		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + "), untested with aibox.",
 			warning + "\n" + untestedAdvice}
-	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandSharesClipboard:
-		// A note, not "ok": besides the clipboard there is an open suspicion.
-		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + "), untested with aibox.",
-			"By KDE's documentation, boxes that may open windows cannot see other\n" +
-				"windows or keystrokes, but they can read and replace the clipboard at\n" +
-				"any time. aibox has reason to think that a box may be able to do more\n" +
-				"here, up to sending keystrokes to other programs.\n" +
-				untestedAdvice}
+	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandTrustsProgramFiles:
+		// A note, not "ok": aibox does not recommend what this desktop allows.
+		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + ").",
+			"This desktop does not keep a box apart from your other programs: a box that may\n" +
+				"open windows can read and replace the clipboard at any time and send keystrokes\n" +
+				"to other programs, without KDE asking you. It may be able to capture your screen.\n" +
+				"aibox therefore does not recommend letting boxes open windows here."}
 	case app.Host.HasWayland():
 		return finding{level: levelGood, summary: "Desktop: Wayland session found (" + app.Host.Desktop + "). " +
 			"Boxes that may open windows cannot see other windows or keystrokes."}

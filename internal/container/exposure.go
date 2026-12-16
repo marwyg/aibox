@@ -37,23 +37,17 @@ const NetworkExposure = "Programs in the box can reach the internet, the devices
 const NetworkReminder = "Like every box, it can reach the internet and your local network; " +
 	"aibox cannot restrict that yet."
 
-// aibox is an alpha version that has run with real containers on three computers
-// only: one with GNOME on Wayland and the virtual graphics card of a virtual
-// machine, and two with Hyprland on Wayland, one of them with both an AMD and an
-// NVIDIA card and the other with an Intel card
+// aibox is an alpha version that has run with real containers on four computers
+// only: a virtual machine with GNOME on Wayland and a virtual graphics card, a
+// virtual machine with KDE Plasma on Wayland and no usable graphics card, and two
+// with Hyprland on Wayland, one of them with both an AMD and an NVIDIA card and the
+// other with an Intel card
 // (see host.DesktopIsTested and host.GraphicsCardIsTested). What it says about
 // anything else was never checked on real hardware.
 // Such a statement is marked with the word "untested", always the same word, at
 // the place where the user reads it. A mark goes away when the case was tested.
 const (
-	untestedDesktopNote = "Untested: aibox has not been tried on this desktop yet."
-
-	// For KDE Plasma there is more than a lack of testing. KWin decides by the
-	// program file which program may send input to others, and a box can install
-	// the same program file. Nobody has tried it, so it is a warning, not a fact.
-	untestedKDENote = untestedDesktopNote + " A box may be able to do more here, up to sending " +
-		"keystrokes to other programs."
-
+	untestedDesktopNote      = "Untested: aibox has not been tried on this desktop yet."
 	untestedGraphicsCardNote = "Untested: aibox has not been tried with this kind of graphics card yet."
 )
 
@@ -64,8 +58,6 @@ func UntestedDesktopNote(hostFacts host.Host) string {
 	switch {
 	case !hostFacts.HasWayland() && !hostFacts.HasX11(), hostFacts.DesktopIsTested():
 		return ""
-	case hostFacts.HasWayland() && hostFacts.WaylandProtection() == host.WaylandSharesClipboard:
-		return untestedKDENote
 	}
 	return untestedDesktopNote
 }
@@ -114,9 +106,9 @@ func waylandExposure(hostFacts host.Host) string {
 	if !hostFacts.HasWayland() {
 		// There is no session to look at, for example over SSH, so every case is named.
 		return "What programs in the box can do then depends on the desktop: on GNOME they are " +
-			"kept apart from other programs, on KDE Plasma they can also read the clipboard at " +
-			"any time, and on Sway, Hyprland and similar desktops they can capture the screen " +
-			"and send keystrokes."
+			"kept apart from other programs, on KDE Plasma they can read the clipboard at any " +
+			"time and send keystrokes, and on Sway, Hyprland and similar desktops they can also " +
+			"capture the screen."
 	}
 
 	switch hostFacts.WaylandProtection() {
@@ -124,14 +116,19 @@ func waylandExposure(hostFacts host.Host) string {
 		return "Programs in the box can show windows, also ones that imitate other programs, and " +
 			"use the clipboard while their window is focused. They cannot see other windows or " +
 			"read keys typed into other programs."
-	case host.WaylandSharesClipboard:
-		return "Programs in the box can show windows, also ones that imitate other programs, and " +
-			"read or replace the clipboard at any time, including passwords you copy. They " +
-			"cannot see other windows or read keys typed into other programs."
+	case host.WaylandTrustsProgramFiles:
+		// Tried on KDE Plasma 6.6: a program in a box read and replaced the
+		// clipboard and typed into a window of the host, and KDE did not ask. It
+		// was offered the way to capture the screen as well, but that was not
+		// tried, hence "may".
+		return "This desktop does not keep a box apart from your other programs: programs in the " +
+			"box can read or replace the clipboard at any time, including passwords you copy, and " +
+			"send keystrokes to other programs without KDE asking you; if one of them is a " +
+			"terminal, they can run commands as you. They may be able to capture your screen."
 	}
 	// Tried on Hyprland: a box took a picture of both monitors, typed into
 	// another window and saw the clipboard, without a window of its own.
-	return "This desktop does not keep programs apart the way GNOME and KDE Plasma do: programs " +
+	return "This desktop does not keep programs apart the way GNOME does: programs " +
 		"in the box can capture your screen, read the clipboard and send keystrokes to other " +
 		"programs, which amounts to control of your desktop session."
 }
@@ -194,12 +191,7 @@ func Summary(resolvedBox box.Box, hostFacts host.Host) []string {
 
 	if sharedDisplay := displayThatIsShared(shared); sharedDisplay != box.DisplayOff {
 		entry := "Windows on your desktop: " + displaySummary(sharedDisplay, hostFacts)
-		// The short form of the notes above; the menu and SECURITY.md have the rest.
-		switch UntestedDesktopNote(hostFacts) {
-		case "":
-		case untestedKDENote:
-			entry += " Untested on this desktop; a box may be able to do more."
-		default:
+		if UntestedDesktopNote(hostFacts) != "" {
 			entry += " Untested on this desktop."
 		}
 		summary = append(summary, entry)
@@ -235,9 +227,9 @@ func displaySummary(display box.Display, hostFacts host.Host) string {
 	case host.WaylandSeparatesPrograms:
 		summary = "programs in the box can show windows and use the clipboard while focused; " +
 			"they cannot see other windows or keystrokes."
-	case host.WaylandSharesClipboard:
-		summary = "programs in the box can show windows and read the clipboard at any time; " +
-			"they cannot see other windows or keystrokes."
+	case host.WaylandTrustsProgramFiles:
+		summary = "programs in the box can read the clipboard at any time and send keystrokes to " +
+			"other programs, and may be able to capture your screen."
 	default:
 		summary = "programs in the box can capture your screen, read the clipboard and send keystrokes to other programs."
 	}

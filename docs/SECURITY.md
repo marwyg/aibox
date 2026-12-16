@@ -87,22 +87,28 @@ What a program in a box can do with access to your desktop depends on the deskto
 |---|---|---|
 | No | not show any window. | yes |
 | Wayland programs only, on GNOME | show windows, also ones that imitate other programs, and use the clipboard while its window is focused. It cannot see other windows or read keys typed into other programs. | yes |
-| Wayland programs only, on KDE Plasma | additionally read and replace the clipboard at any time, which includes passwords you copy. | **untested** |
+| Wayland programs only, on KDE Plasma | show windows, read and replace the clipboard at any time, which includes passwords you copy, and send keystrokes to other programs without KDE asking you. If one of them is a terminal, the box can run commands as you. It may be able to capture your screen. aibox does not recommend this choice on KDE Plasma. | yes, except capturing the screen |
 | Wayland programs only, on Hyprland, Sway and other desktops | capture your screen, read the clipboard at any time and send keystrokes to other programs, which amounts to control of your desktop session. aibox does not recommend this choice on these desktops, and treats every desktop it does not know the same way. | on Hyprland; **untested** elsewhere |
-| Also older X11 programs (Wayland desktop) | additionally observe and control the programs on your desktop that still use X11, such as many Electron programs. If one of them is a terminal, the box can run commands as you. On an X11 desktop this choice shares nothing, because there the X11 server is the whole desktop. | on GNOME and Hyprland; **untested** elsewhere |
+| Also older X11 programs (Wayland desktop) | additionally observe and control the programs on your desktop that still use X11, such as many Electron programs. If one of them is a terminal, the box can run commands as you. On an X11 desktop this choice shares nothing, because there the X11 server is the whole desktop. | on GNOME, KDE Plasma and Hyprland; **untested** elsewhere |
 | X11 (X11 desktop) | read every keystroke and the content of every window on your desktop, including your browser, and send input to other programs. On an X11 desktop this removes the isolation from your running programs. | **untested** |
 
 "Untested" means that aibox has not been tried with real containers on that desktop. The row
 then says what the desktop's own documentation promises, and aibox shows the same word in the
-settings menu and in `aibox doctor` on such a computer. So far aibox has run on GNOME and on
-Hyprland, both on Wayland. On Hyprland a box with windows was tried: it took a picture of both
+settings menu and in `aibox doctor` on such a computer. So far aibox has run on GNOME, KDE
+Plasma and Hyprland, all on Wayland. On Hyprland a box with windows was tried: it took a picture of both
 monitors, typed into another window, and saw the clipboard without having a window of its own.
 
-For KDE Plasma there is more than a lack of testing. KDE decides by the program file which
-program may send keystrokes to others, and a box can install the same program file as your
-host computer has. Nobody has tried whether a box can use that. Until someone has, assume that
-a box that may open windows on KDE Plasma may be able to type into your other programs, as on
-Sway and Hyprland.
+KDE Plasma refuses most programs that want to send keystrokes to others or capture the screen.
+It decides by the path of the program file which program may do so, and a box has its own
+filesystem, in which it can put any program at such a path. This was tried on KDE Plasma 6.6: a
+program in a box, at the path of a KDE program that has this right, typed into a text editor on
+the host computer. KDE neither asked nor showed anything. The same program at another path was
+refused. KDE offered the box its way to capture the screen too, but taking a picture was not
+tried. The box also read and replaced the clipboard without having a window of its own.
+
+Through X11, KDE Plasma did ask: when a program in a box wanted to type, KDE showed the question
+"Remote Control", and nothing was typed after "Deny". What happens after "Approve" was not tried.
+This question does not protect you from a box, because the way described above avoids it.
 
 For the two X11 choices, aibox copies the key of the X server (its "Xauthority cookie") into
 the box every time the box is started or entered, because GNOME and KDE Plasma create a new

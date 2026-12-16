@@ -1794,8 +1794,8 @@ func TestDoctorMarksWhatAiboxWasNeverTriedWith(t *testing.T) {
 			"ok       Graphics card: NVIDIA card found and ready for podman.",
 		}, []string{"untested", "Untested"}},
 		{"KDE Plasma", func(hostFacts *host.Host) { hostFacts.Desktop = "KDE" },
-			[]string{"note     Desktop: Wayland session found (KDE), untested with aibox.", "a box may be able to do more", "scripts/host-test.sh"},
-			[]string{"ok       Desktop"}},
+			[]string{"note     Desktop: Wayland session found (KDE).", "send keystrokes to other programs, without KDE asking you", "does not recommend"},
+			[]string{"ok       Desktop", "(KDE), untested", "cannot see other"}},
 		{"Sway", func(hostFacts *host.Host) { hostFacts.Desktop = "sway" },
 			[]string{"note     Desktop: Wayland session found (sway), untested with aibox.", "capture your screen"}, nil},
 		{"an X11 desktop", func(hostFacts *host.Host) {

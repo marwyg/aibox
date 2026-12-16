@@ -113,16 +113,16 @@ func (host Host) HomeDirectories() []string {
 }
 
 // DesktopIsTested reports whether aibox has been run with real containers on the
-// kind of desktop this host has. So far that is GNOME and Hyprland, both on
-// Wayland (GNOME in a virtual machine with Fedora 44, Hyprland 0.57 on Fedora 45,
-// with windows through Wayland and through X11). What aibox says about every
-// other desktop rests on that desktop's documentation, and aibox says so (see
-// package container).
+// kind of desktop this host has. So far that is GNOME, KDE Plasma and Hyprland, all
+// on Wayland (GNOME in a virtual machine with Fedora 44, KDE Plasma 6.6 in one with
+// Kubuntu 26.04, Hyprland 0.57 on Fedora 45, the last two with windows through
+// Wayland and through X11). What aibox says about every other desktop rests on that
+// desktop's documentation, and aibox says so (see package container).
 func (host Host) DesktopIsTested() bool {
 	if !host.HasWayland() {
 		return false
 	}
-	return host.WaylandProtection() == WaylandSeparatesPrograms || host.desktopIsNamed("hyprland")
+	return host.WaylandProtection() != WaylandProtectsNothing || host.desktopIsNamed("hyprland")
 }
 
 // testedGraphicsDrivers are the kernel drivers of the graphics cards that aibox
@@ -171,10 +171,12 @@ const (
 	// that aibox does not know, because that is the safe assumption.
 	WaylandProtectsNothing WaylandProtection = iota
 
-	// WaylandSharesClipboard: programs cannot see each other's windows or
-	// keystrokes, but any program can read and replace the clipboard at any
-	// time. This is the case on KDE Plasma.
-	WaylandSharesClipboard
+	// WaylandTrustsProgramFiles: any program can read and replace the clipboard
+	// at any time, and the path of a program's file decides whether it may send
+	// keystrokes to other programs. That holds back the programs of the host, but
+	// not a box: it has its own filesystem and can put any program at a trusted
+	// path. This is the case on KDE Plasma.
+	WaylandTrustsProgramFiles
 
 	// WaylandSeparatesPrograms: programs cannot see each other's windows or
 	// keystrokes and reach the clipboard only while their own window is
@@ -191,7 +193,7 @@ func (host Host) WaylandProtection() WaylandProtection {
 		case "gnome":
 			return WaylandSeparatesPrograms
 		case "kde":
-			return WaylandSharesClipboard
+			return WaylandTrustsProgramFiles
 		}
 	}
 	return WaylandProtectsNothing

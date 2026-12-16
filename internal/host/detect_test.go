@@ -412,7 +412,7 @@ func TestWaylandProtectionDependsOnTheDesktop(t *testing.T) {
 	}{
 		{"GNOME", WaylandSeparatesPrograms},
 		{"ubuntu:GNOME", WaylandSeparatesPrograms},
-		{"KDE", WaylandSharesClipboard},
+		{"KDE", WaylandTrustsProgramFiles},
 		{"sway", WaylandProtectsNothing},
 		{"Hyprland", WaylandProtectsNothing},
 		{"X-Cinnamon", WaylandProtectsNothing},

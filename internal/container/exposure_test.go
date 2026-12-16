@@ -25,7 +25,12 @@ func TestDisplayExposureDependsOnTheDesktop(t *testing.T) {
 	}{
 		{"says nothing for a box without display", box.DisplayOff, gnome, ""},
 		{"says that GNOME keeps programs apart", box.DisplayWayland, gnome, "cannot see other windows"},
+		// Tried in a box on KDE Plasma: the clipboard and the keystrokes.
 		{"says that KDE shares the clipboard", box.DisplayWayland, kde, "clipboard at any time"},
+		{"says that a box can type on KDE", box.DisplayWayland, kde, "send keystrokes to other programs without KDE asking you"},
+		{"says what typing into a terminal means on KDE", box.DisplayWayland, kde, "they can run commands as you"},
+		// KDE offered it to a program in a box, but no picture was taken.
+		{"does not claim more than was tried on KDE", box.DisplayWayland, kde, "may be able to capture your screen"},
 		{"says that other Wayland desktops protect nothing", box.DisplayWayland, sway, "capture your screen, read the clipboard and send keystrokes"},
 		// Tried in a box on Hyprland: screen, clipboard and keystrokes.
 		{"says what a box can do on Hyprland", box.DisplayWayland, hyprland, "capture your screen, read the clipboard and send keystrokes"},
@@ -73,8 +78,8 @@ func TestTheFixedExposureSentencesSayWhatMatters(t *testing.T) {
 
 func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 	// The computers aibox has run on: GNOME on Wayland with the virtual graphics
-	// card of a virtual machine, and Hyprland on Wayland, once with an AMD and an
-	// NVIDIA card and once with an Intel card.
+	// card of a virtual machine, KDE Plasma on Wayland, and Hyprland on Wayland, once
+	// with an AMD and an NVIDIA card and once with an Intel card.
 	tested := waylandHost()
 	tested.GPUDrivers = []string{"virtio_gpu"}
 	hyprland := tested
@@ -102,7 +107,7 @@ func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 	}{
 		{"the tested computer with GNOME", tested, box.DisplayWayland, "", ""},
 		{"the tested computer with Hyprland", hyprland, box.DisplayWaylandAndX11, "", ""},
-		{"KDE Plasma", kde, box.DisplayWayland, "may be able to do more here, up to sending keystrokes", ""},
+		{"KDE Plasma", kde, box.DisplayWaylandAndX11, "", ""},
 		{"Sway", sway, box.DisplayWayland, "Untested: aibox has not been tried on this desktop yet", ""},
 		{"an X11 desktop", x11Host(), box.DisplayX11, "Untested: aibox has not been tried on this desktop yet", "Untested"},
 		{"an Intel card", intelCard, box.DisplayWayland, "", ""},
@@ -124,17 +129,10 @@ func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 		}
 	}
 
-	// Only KDE carries the warning; the plain mark must not turn into one.
-	if strings.Contains(DisplayExposure(box.DisplayWayland, sway), "may be able to do more") {
-		t.Error("Sway got the warning that is meant for KDE Plasma")
-	}
-
 	// The summary after a build uses the same word.
-	kdeBox := openBox(kde)
-	kdeBox.Display = box.DisplayWayland
-	summary := strings.Join(Summary(kdeBox, kde), "\n")
-	if !strings.Contains(summary, "Untested on this desktop; a box may be able to do more.") {
-		t.Errorf("the summary on KDE Plasma does not say that it is untested:\n%s", summary)
+	summary := strings.Join(Summary(withDisplay(openBox(sway), box.DisplayWayland), sway), "\n")
+	if !strings.Contains(summary, "Untested on this desktop.") {
+		t.Errorf("the summary on Sway does not say that it is untested:\n%s", summary)
 	}
 	if strings.Contains(strings.Join(Summary(openBox(tested), tested), "\n"), "Untested") {
 		t.Error("the summary on the tested computer says \"untested\"")
@@ -170,7 +168,9 @@ func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
 			"direct access to the graphics driver",
 			"SELinux: switched off for this box",
 		}, []string{"capture your screen"}},
-		{"KDE Plasma", Summary(openBox(kde), kde), []string{"read the clipboard at any time"}, []string{"while focused"}},
+		{"KDE Plasma", Summary(openBox(kde), kde), []string{
+			"read the clipboard at any time and send keystrokes to other programs", "may be able to capture your screen",
+		}, []string{"while focused", "cannot see other windows"}},
 		{"Sway", Summary(withDisplay(openBox(sway), box.DisplayWayland), sway), []string{"capture your screen, read the clipboard and send keystrokes to other programs"}, []string{"cannot see other windows"}},
 		{"Wayland and X11", Summary(withX11, gnome), []string{"Through X11 they can also observe and control programs"}, nil},
 		{"X11 desktop", Summary(onlyX11, x11Host()), []string{"read every keystroke and window, and control other programs"}, []string{"cannot see"}},

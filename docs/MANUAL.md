@@ -15,11 +15,13 @@ Contents: [What is tested](#what-is-tested) · [What you get](#what-you-get) ·
 
 ## What is tested
 
-**aibox is an alpha version.** It works, but it has run with real containers on three computers
+**aibox is an alpha version.** It works, but it has run with real containers on four computers
 only:
 
 - Fedora 44 with GNOME on Wayland, podman 5.8 and the virtual graphics card of a virtual
   machine.
+- Kubuntu 26.04 with KDE Plasma on Wayland (windows through Wayland and through X11) and podman
+  5.7, in a virtual machine without a graphics card that boxes can use.
 - Fedora 45 with Hyprland on Wayland (windows through Wayland and through X11), podman 6.2,
   an AMD Radeon 780M and an NVIDIA RTX 5070 Ti in the same computer. PyTorch (computing and
   training on the NVIDIA card), CUDA, Vulkan and OpenGL were used in boxes there.
@@ -30,7 +32,7 @@ only:
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
 
-What aibox says about anything else was never checked on real hardware: KDE Plasma, Sway and
+What aibox says about anything else was never checked on a real computer: Sway and
 other Wayland desktops, X11 desktops, Intel cards on the newer driver "xe", NVIDIA cards on the
 community driver "nouveau", and other distributions on the host. Wherever aibox tells you about one of these, in the
 settings menu, in `aibox doctor` or in [docs/SECURITY.md](SECURITY.md), it marks the
@@ -38,7 +40,7 @@ statement with the word **untested**. If you have such a computer, run
 `scripts/host-test.sh` and report what it says; that is how a mark goes away.
 
 Linux only. Fedora is the first supported distribution inside a box; the host can be any Linux
-with podman 5 or newer (aibox is tested with podman 5.8 and 6.2). `aibox doctor` tells you when your
+with podman 5 or newer (aibox is tested with podman 5.7, 5.8 and 6.2). `aibox doctor` tells you when your
 podman is too old.
 
 ## What you get
@@ -242,8 +244,8 @@ and whatever the settings you chose open up. After building a box, aibox prints 
 can reach. [docs/SECURITY.md](SECURITY.md) lists exactly what each setting means.
 
 How much a box that may open windows can see of your desktop depends on the desktop: GNOME
-keeps programs apart, KDE Plasma shares the clipboard, and Sway, Hyprland and similar desktops
-let programs capture the screen. Windows are switched off unless you switch them on; the menu
+keeps programs apart, KDE Plasma lets a box read the clipboard and type into other programs, and
+Sway, Hyprland and similar desktops also let it capture the screen. Windows are switched off unless you switch them on; the menu
 and `aibox doctor` tell you what applies to your host computer.
 
 Two habits that matter:
@@ -371,8 +373,8 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU and memory limits,
   distributions other than Fedora.
-- aibox has been tested with real containers on three computers only, one with GNOME and two
-  with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
+- aibox has been tested with real containers on four computers only, one with GNOME, one
+  with KDE Plasma and two with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
   please run it and report what fails.
 
 ## Development
