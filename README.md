@@ -51,6 +51,15 @@ build aibox. On Fedora:
 sudo dnf install podman git make golang
 ```
 
+On Ubuntu 26.04 and its variants, such as Kubuntu:
+
+```console
+sudo apt install podman git make golang-go
+```
+
+Ubuntu's Go can be a little older than that. It then downloads the version aibox needs by
+itself during the build.
+
 **2. Build and install aibox.**
 
 ```console
