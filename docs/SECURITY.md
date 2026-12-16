@@ -125,8 +125,10 @@ Drivers are large and complex, so this is a larger attack surface than a box wit
 access.
 
 For AMD and Intel cards, only the devices for rendering are passed, not the ones that control
-monitors. This was checked with the virtual graphics card of a virtual machine and with an AMD
-Radeon 780M, on which Vulkan worked in a box, also for a window. Intel cards are **untested**.
+monitors. This was checked with the virtual graphics card of a virtual machine, with an AMD
+Radeon 780M and with the Intel card of an Arrow Lake processor (driver "i915"). On the last two,
+Vulkan worked in a box, also for a window. Intel cards on the newer driver "xe" are
+**untested**.
 
 For NVIDIA cards, aibox asks the NVIDIA Container Toolkit which devices and libraries the card
 needs, every time it creates or starts such a box. The toolkit's answer includes two devices

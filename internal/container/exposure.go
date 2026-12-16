@@ -37,9 +37,10 @@ const NetworkExposure = "Programs in the box can reach the internet, the devices
 const NetworkReminder = "Like every box, it can reach the internet and your local network; " +
 	"aibox cannot restrict that yet."
 
-// aibox is an alpha version that has run with real containers on two computers
+// aibox is an alpha version that has run with real containers on three computers
 // only: one with GNOME on Wayland and the virtual graphics card of a virtual
-// machine, and one with Hyprland on Wayland and both an AMD and an NVIDIA card
+// machine, and two with Hyprland on Wayland, one of them with both an AMD and an
+// NVIDIA card and the other with an Intel card
 // (see host.DesktopIsTested and host.GraphicsCardIsTested). What it says about
 // anything else was never checked on real hardware.
 // Such a statement is marked with the word "untested", always the same word, at

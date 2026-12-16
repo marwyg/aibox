@@ -1804,7 +1804,9 @@ func TestDoctorMarksWhatAiboxWasNeverTriedWith(t *testing.T) {
 		{"an AMD card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"amdgpu"} },
 			[]string{"ok       Graphics card: found (driver: amdgpu)."}, []string{"untested"}},
 		{"an Intel card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"i915"} },
-			[]string{"ok       Graphics card: found (driver: i915), untested with aibox."}, nil},
+			[]string{"ok       Graphics card: found (driver: i915)."}, []string{"untested"}},
+		{"an Intel card on the newer driver", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"xe"} },
+			[]string{"ok       Graphics card: found (driver: xe), untested with aibox."}, nil},
 		{"an NVIDIA card on the community driver", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"nouveau"} },
 			[]string{"ok       Graphics card: found (driver: nouveau), untested with aibox."}, nil},
 	} {

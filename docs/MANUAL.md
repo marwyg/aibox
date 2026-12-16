@@ -15,7 +15,7 @@ Contents: [What is tested](#what-is-tested) · [What you get](#what-you-get) ·
 
 ## What is tested
 
-**aibox is an alpha version.** It works, but it has run with real containers on two computers
+**aibox is an alpha version.** It works, but it has run with real containers on three computers
 only:
 
 - Fedora 44 with GNOME on Wayland, podman 5.8 and the virtual graphics card of a virtual
@@ -23,13 +23,16 @@ only:
 - Fedora 45 with Hyprland on Wayland (windows through Wayland and through X11), podman 6.2,
   an AMD Radeon 780M and an NVIDIA RTX 5070 Ti in the same computer. PyTorch (computing and
   training on the NVIDIA card), CUDA, Vulkan and OpenGL were used in boxes there.
+- Fedora 45 with Hyprland on Wayland (windows through Wayland and through X11), podman 6.2 and
+  the Intel card of an Arrow Lake processor (driver "i915"). Vulkan was used in a box there,
+  also for a window.
 
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
 
 What aibox says about anything else was never checked on real hardware: KDE Plasma, Sway and
-other Wayland desktops, X11 desktops, Intel cards, NVIDIA cards on the community driver
-"nouveau", and other distributions on the host. Wherever aibox tells you about one of these, in the
+other Wayland desktops, X11 desktops, Intel cards on the newer driver "xe", NVIDIA cards on the
+community driver "nouveau", and other distributions on the host. Wherever aibox tells you about one of these, in the
 settings menu, in `aibox doctor` or in [docs/SECURITY.md](SECURITY.md), it marks the
 statement with the word **untested**. If you have such a computer, run
 `scripts/host-test.sh` and report what it says; that is how a mark goes away.
@@ -368,8 +371,8 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU and memory limits,
   distributions other than Fedora.
-- aibox has been tested with real containers on two computers only, one with GNOME and one with
-  Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
+- aibox has been tested with real containers on three computers only, one with GNOME and two
+  with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
   please run it and report what fails.
 
 ## Development
