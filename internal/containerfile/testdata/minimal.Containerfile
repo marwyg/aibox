@@ -8,9 +8,10 @@
 # The box starts from the official image of its distribution.
 FROM registry.fedoraproject.org/fedora:43
 
-# This label marks the image as made by aibox, so that you can tell the images
-# of your boxes from others in "podman images".
-LABEL aibox=true
+# The first label marks the image as made by aibox, so that you can tell the
+# images of your boxes from others in "podman images". The second one is a number
+# that changes when podman must not reuse the build steps of an older aibox.
+LABEL aibox=true aibox.build-steps=2
 
 # The Fedora image tells dnf to leave out documentation. Removing that setting
 # makes manual pages available for every package installed from here on.

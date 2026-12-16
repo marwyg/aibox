@@ -89,11 +89,22 @@ func baseImage(resolvedBox box.Box, distribution distro.Distro) string {
 		"FROM "+distribution.BaseImage(resolvedBox.Release))
 }
 
+// buildStepsLabel keeps podman from reusing build steps that an older aibox ran.
+// Podman reuses a step when its text and every step before it are the same, also
+// when the result was bad. Raise the number when aibox changes how it runs podman
+// in a way that makes earlier results wrong.
+//
+// 2: before, podman left a folder owned by root in the image when NOTIFY_SOCKET
+// was set, which kept the box user's systemd from starting (see
+// podman.RealRunner).
+const buildStepsLabel = "aibox.build-steps=2"
+
 func label() string {
 	return step(
-		`This label marks the image as made by aibox, so that you can tell the images
-of your boxes from others in "podman images".`,
-		"LABEL "+box.MadeByAiboxLabel)
+		`The first label marks the image as made by aibox, so that you can tell the
+images of your boxes from others in "podman images". The second one is a number
+that changes when podman must not reuse the build steps of an older aibox.`,
+		"LABEL "+box.MadeByAiboxLabel+" "+buildStepsLabel)
 }
 
 // setupSteps returns the distribution's own preparations, each with its reason.
