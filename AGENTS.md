@@ -57,6 +57,16 @@ that in mind.
 - If a change alters what a box can reach, change `docs/SECURITY.md` and the texts in
   `internal/container/exposure.go` with it, and say so clearly to the person you work for.
 
+aibox prevents accidents; it does not aim for maximum security. Before you work on a security
+problem, ask:
+
+1. Could a normal AI agent do this by accident? Then fix it.
+2. Does aibox say something about security that is not true? Then correct the text.
+3. Does it take a deliberate attack? Then describe it in `docs/SECURITY.md`, and fix it only if
+   the fix is small and simple.
+
+This is never a reason to weaken a protection that a box already has.
+
 ## Testing
 
 ```
