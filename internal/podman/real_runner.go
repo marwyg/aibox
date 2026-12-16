@@ -35,6 +35,33 @@ func NewRealRunner(getenv func(string) string) RealRunner {
 	return RealRunner{Program: program}
 }
 
+// notifySocketVariable names the address at which systemd waits for a message
+// from a program it started as a service. A desktop that systemd starts as a
+// service, such as Hyprland through uwsm, passes the variable on to every program
+// started from it, aibox included. Podman acts on it as if it had been started as
+// a service itself: `podman build` leaves the folder of that address in the
+// image, owned by root, where it keeps the service manager of the box user from
+// starting, and `podman create` writes the variable into the box. aibox never
+// wants podman to report to systemd, so podman does not get the variable.
+const notifySocketVariable = "NOTIFY_SOCKET"
+
+// command prepares podman with the given arguments and with the environment of
+// aibox, without the variable named by notifySocketVariable.
+func (runner RealRunner) command(arguments []string) *exec.Cmd {
+	// Starts empty rather than nil: a nil environment would give podman all of
+	// aibox's variables, the one to leave out included.
+	environment := []string{}
+	for _, variable := range os.Environ() {
+		if !strings.HasPrefix(variable, notifySocketVariable+"=") {
+			environment = append(environment, variable)
+		}
+	}
+
+	command := exec.Command(runner.Program, arguments...)
+	command.Env = environment
+	return command
+}
+
 // RunCaptured runs podman and returns its standard output. Podman's error output
 // is kept too, so that it can become part of the error when podman fails.
 func (runner RealRunner) RunCaptured(arguments ...string) (string, error) {
@@ -59,7 +86,7 @@ const (
 func (runner RealRunner) runQuietly(input io.Reader, arguments []string) (string, error) {
 	output := firstBytes{limit: capturedOutputLimit}
 	errorOutput := lastBytes{limit: capturedErrorOutputLimit}
-	command := exec.Command(runner.Program, arguments...)
+	command := runner.command(arguments)
 	command.Stdin = input
 	command.Stdout = &output
 	command.Stderr = &errorOutput
@@ -101,7 +128,7 @@ func (buffer *lastBytes) Write(data []byte) (int, error) {
 // output, in the order podman writes them. The input is left unconnected, so
 // podman can never wait for the keyboard.
 func (runner RealRunner) RunStreamed(output io.Writer, arguments ...string) error {
-	command := exec.Command(runner.Program, arguments...)
+	command := runner.command(arguments)
 	command.Stdout = output
 	command.Stderr = output
 
@@ -110,7 +137,7 @@ func (runner RealRunner) RunStreamed(output io.Writer, arguments ...string) erro
 
 // RunInteractive runs podman connected to the user's terminal in both directions.
 func (runner RealRunner) RunInteractive(arguments ...string) error {
-	command := exec.Command(runner.Program, arguments...)
+	command := runner.command(arguments)
 	command.Stdin = os.Stdin
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr

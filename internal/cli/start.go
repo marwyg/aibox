@@ -10,6 +10,7 @@ import (
 
 	"github.com/marwyg/aibox/internal/box"
 	"github.com/marwyg/aibox/internal/container"
+	"github.com/marwyg/aibox/internal/host"
 	"github.com/marwyg/aibox/internal/podman"
 	"github.com/marwyg/aibox/internal/xauthority"
 )
@@ -64,6 +65,17 @@ func (app *App) ensureRunning(savedBox box.Box) error {
 		return fmt.Errorf("box %q has settings but no container, probably because building it failed; "+
 			"run `aibox rebuild %s`", savedBox.Name, savedBox.Name)
 	case podman.ContainerStopped:
+		// What counts is the container the box has. The saved settings can be newer:
+		// when a build fails, the box keeps its previous container.
+		if found.HasNvidiaCard && !app.Host.NvidiaCardIsUsable() {
+			return app.nvidiaCardIsMissing(savedBox)
+		}
+		// A container that an older aibox created has no label; its settings tell.
+		if found.HasNvidiaCard || container.SharesNvidia(savedBox, app.Host) {
+			if err := app.saveNvidiaDescriptions(savedBox); err != nil {
+				return err
+			}
+		}
 		if err := app.startContainer(savedBox); err != nil {
 			return err
 		}
@@ -88,6 +100,52 @@ func (app *App) startContainer(savedBox box.Box) error {
 		if err := app.Podman.WaitForUserSession(savedBox.ContainerName(), savedBox.User); err != nil {
 			app.note("systemd in box %q has not finished starting; `systemctl --user` may not work "+
 				"in a shell opened now. (%v)", savedBox.Name, err)
+		}
+	}
+	return nil
+}
+
+// nvidiaCardIsMissing explains why a box that was created with the NVIDIA
+// graphics card cannot start now. Podman would fail with a message about a
+// device or a CDI description that it cannot find; this says what that means.
+func (app *App) nvidiaCardIsMissing(savedBox box.Box) error {
+	if !app.Host.NvidiaDriverLoaded {
+		return fmt.Errorf("starting box %q: it was built with the NVIDIA graphics card, and no NVIDIA driver "+
+			"is loaded now, for example because the card is an external one that is not connected; connect "+
+			"the card and start the box again, or run `aibox rebuild %s` to use the box without it",
+			savedBox.Name, savedBox.Name)
+	}
+	return fmt.Errorf("starting box %q: it was built with the NVIDIA graphics card, and the NVIDIA Container "+
+		"Toolkit is not installed now; install it (`aibox doctor` shows how) and start the box again, or run "+
+		"`aibox rebuild %s` to use the box without it", savedBox.Name, savedBox.Name)
+}
+
+// saveNvidiaDescriptions writes the two descriptions of the NVIDIA graphics card
+// that boxes get, one for boxes without windows and one for boxes that may open
+// windows (see container.NvidiaDescriptions), into aibox's folder, from which
+// podman takes them when it creates or starts a box. They are made anew every
+// time, so that they fit the driver that is installed now. Only a box with the
+// NVIDIA card needs them.
+func (app *App) saveNvidiaDescriptions(savedBox box.Box) error {
+	failed := func(err error) error {
+		return fmt.Errorf("preparing the NVIDIA graphics card for box %q: %w; to use the box without it, "+
+			"switch the graphics card off with `aibox edit %s`", savedBox.Name, err, savedBox.Name)
+	}
+
+	app.Activity.Record("ran: %s", host.NvidiaCardDescriptionCommand)
+	toolkitDescription, err := app.DescribeNvidiaCard()
+	if err != nil {
+		return failed(err)
+	}
+	descriptions, err := container.NvidiaDescriptions(toolkitDescription)
+	if err != nil {
+		return failed(err)
+	}
+	for _, description := range descriptions {
+		app.Activity.Record("devices of the NVIDIA card that %s do not get: %s",
+			description.Boxes, strings.Join(description.LeftOut, ", "))
+		if err := app.Store.SaveDeviceDescription(description.FileName, description.Content); err != nil {
+			return failed(err)
 		}
 	}
 	return nil

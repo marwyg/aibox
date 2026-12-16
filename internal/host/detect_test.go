@@ -181,43 +181,42 @@ func TestDetectFrom(t *testing.T) {
 
 		// NVIDIA
 		{
-			name:  "notices the loaded NVIDIA driver while the container toolkit is not set up",
+			name:  "notices the loaded NVIDIA driver while the container toolkit is not installed",
 			files: map[string]string{"/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX x86_64 Kernel Module\n"},
 			want:  Host{NvidiaDriverLoaded: true},
 		},
 		{
-			name: "finds the NVIDIA specification that an administrator generated in /etc/cdi",
+			name:        "finds the program of the NVIDIA Container Toolkit in a folder of PATH",
+			environment: map[string]string{"PATH": "/usr/local/bin:/usr/bin"},
+			files: map[string]string{
+				"/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX x86_64 Kernel Module\n",
+				"/usr/bin/nvidia-ctk":         "",
+			},
+			want: Host{NvidiaDriverLoaded: true, NvidiaContainerToolkitReady: true},
+		},
+		{
+			// aibox makes its own description with the program; one that the
+			// toolkit left in /etc/cdi is no use without it.
+			name:        "does not take a CDI description of the card for the toolkit",
+			environment: map[string]string{"PATH": "/usr/bin"},
 			files: map[string]string{
 				"/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX x86_64 Kernel Module\n",
 				"/etc/cdi/nvidia.yaml":        "",
-			},
-			want: Host{NvidiaDriverLoaded: true, NvidiaContainerToolkitReady: true},
-		},
-		{
-			name: "finds the NVIDIA specification that the toolkit's service generated in /var/run/cdi",
-			files: map[string]string{
-				"/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX x86_64 Kernel Module\n",
 				"/var/run/cdi/nvidia.yaml":    "",
 			},
-			want: Host{NvidiaDriverLoaded: true, NvidiaContainerToolkitReady: true},
+			want: Host{NvidiaDriverLoaded: true},
 		},
 		{
-			name: "accepts the NVIDIA specification in JSON format",
-			files: map[string]string{
-				"/proc/driver/nvidia/version": "NVRM version: NVIDIA UNIX x86_64 Kernel Module\n",
-				"/var/run/cdi/nvidia.json":    "",
-			},
-			want: Host{NvidiaDriverLoaded: true, NvidiaContainerToolkitReady: true},
+			name:        "does not look for the toolkit in a folder of PATH that is not a full path",
+			environment: map[string]string{"PATH": "usr/bin"},
+			files:       map[string]string{"/usr/bin/nvidia-ctk": ""},
+			want:        Host{},
 		},
 		{
-			name:  "does not take the specification of another vendor for NVIDIA's",
-			files: map[string]string{"/etc/cdi/intel.yaml": ""},
-			want:  Host{},
-		},
-		{
-			name:  "reports the two NVIDIA facts independently of each other",
-			files: map[string]string{"/etc/cdi/nvidia.yaml": ""},
-			want:  Host{NvidiaContainerToolkitReady: true},
+			name:        "reports the two NVIDIA facts independently of each other",
+			environment: map[string]string{"PATH": "/usr/bin"},
+			files:       map[string]string{"/usr/bin/nvidia-ctk": ""},
+			want:        Host{NvidiaContainerToolkitReady: true},
 		},
 
 		// SELinux

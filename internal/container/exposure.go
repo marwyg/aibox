@@ -10,8 +10,7 @@ import (
 // Summary shows them after a box was built.
 
 // SELinuxExposure is added wherever a setting makes aibox switch off SELinux for a box.
-const SELinuxExposure = "On your host computer aibox also has to switch off SELinux confinement for this " +
-	"box; the other container protections stay active."
+const SELinuxExposure = "aibox also switches off SELinux for this box; the other protections stay active."
 
 // SharedFolderExposure says what sharing a folder means. Running a file is not
 // the only way to run it: git reads the settings and hooks of a repository on
@@ -38,9 +37,11 @@ const NetworkExposure = "Programs in the box can reach the internet, the devices
 const NetworkReminder = "Like every box, it can reach the internet and your local network; " +
 	"aibox cannot restrict that yet."
 
-// aibox is an alpha version that has run with real containers on one kind of
-// computer only: GNOME on Wayland with the virtual graphics card of a test
-// computer. What it says about anything else was never checked on real hardware.
+// aibox is an alpha version that has run with real containers on two computers
+// only: one with GNOME on Wayland and the virtual graphics card of a virtual
+// machine, and one with Hyprland on Wayland and both an AMD and an NVIDIA card
+// (see host.DesktopIsTested and host.GraphicsCardIsTested). What it says about
+// anything else was never checked on real hardware.
 // Such a statement is marked with the word "untested", always the same word, at
 // the place where the user reads it. A mark goes away when the case was tested.
 const (
@@ -52,11 +53,7 @@ const (
 	untestedKDENote = untestedDesktopNote + " A box may be able to do more here, up to sending " +
 		"keystrokes to other programs."
 
-	untestedGraphicsCardNote = "Untested: aibox has only been tried with the virtual graphics card of a " +
-		"test computer so far."
-
-	untestedNvidiaNote = "Untested: aibox has not been tried with an NVIDIA card yet. The box may " +
-		"also get devices that control monitors."
+	untestedGraphicsCardNote = "Untested: aibox has not been tried with this kind of graphics card yet."
 )
 
 // UntestedDesktopNote returns the note for a desktop that aibox was never tried
@@ -78,8 +75,6 @@ func UntestedGraphicsCardNote(hostFacts host.Host) string {
 	switch {
 	case !hostFacts.HasGPU(), hostFacts.GraphicsCardIsTested():
 		return ""
-	case hostFacts.NvidiaDriverLoaded:
-		return untestedNvidiaNote
 	}
 	return untestedGraphicsCardNote
 }
@@ -92,9 +87,8 @@ func DisplayExposure(display box.Display, hostFacts host.Host) string {
 	case box.DisplayWayland:
 		exposure = waylandExposure(hostFacts)
 	case box.DisplayWaylandAndX11:
-		exposure = waylandExposure(hostFacts) + " Through X11 they can also observe and control programs " +
-			"that still use X11, such as many Electron programs. If one of them is a terminal, " +
-			"they can run commands as you."
+		exposure = waylandExposure(hostFacts) + " Through X11 they can also watch and control older " +
+			"programs, such as many Electron apps; if one of them is a terminal, they can run commands as you."
 	case box.DisplayX11:
 		exposure = "Programs in the box can read every keystroke and every window on your desktop, " +
 			"including your browser, and can send input to other programs. This removes the " +
@@ -134,9 +128,11 @@ func waylandExposure(hostFacts host.Host) string {
 			"read or replace the clipboard at any time, including passwords you copy. They " +
 			"cannot see other windows or read keys typed into other programs."
 	}
+	// Tried on Hyprland: a box took a picture of both monitors, typed into
+	// another window and saw the clipboard, without a window of its own.
 	return "This desktop does not keep programs apart the way GNOME and KDE Plasma do: programs " +
-		"in the box can capture your screen and send keystrokes to other programs, which amounts " +
-		"to control of your desktop session."
+		"in the box can capture your screen, read the clipboard and send keystrokes to other " +
+		"programs, which amounts to control of your desktop session."
 }
 
 // GPUExposure says what access to the graphics card means on this host.
@@ -150,6 +146,27 @@ func GPUExposure(hostFacts host.Host) string {
 		exposure += " " + note
 	}
 	return exposure
+}
+
+// nvidiaWindowsExposure says what a box gets when it has an NVIDIA card and may
+// open windows. Windows drawn by the card need two of its devices that control
+// monitors (see NvidiaDescriptions). The serial numbers were read in a box; that
+// a box can take over the screen follows from the rules of the Linux kernel and
+// was not tried, hence "may".
+const nvidiaWindowsExposure = "With windows, the box also gets the NVIDIA devices that control your " +
+	"monitors: programs in it can read their serial numbers and may take over the screen if your " +
+	"desktop crashes."
+
+// NvidiaWindowsExposure returns what a box with these settings gets in addition,
+// because it has the NVIDIA card and may open windows, or "" when that is not
+// so. The settings menu shows it at the graphics card setting only: the notes of
+// the display setting fill the menu on some desktops already, and the sentence
+// starts with "With windows", so it reads right where it stands.
+func NvidiaWindowsExposure(draft box.Box, hostFacts host.Host) string {
+	if !whatIsShared(draft, hostFacts).nvidiaWithWindows {
+		return ""
+	}
+	return nvidiaWindowsExposure
 }
 
 // Summary lists what a box can reach on this host, one short entry per topic, for
@@ -189,6 +206,11 @@ func Summary(resolvedBox box.Box, hostFacts host.Host) []string {
 
 	if len(shared.renderDevices) > 0 || shared.nvidia {
 		entry := "Graphics card: direct access to the graphics driver of your host computer."
+		if shared.nvidiaWithWindows {
+			// The short form of nvidiaWindowsExposure.
+			entry += " Because the box may open windows, it also gets the devices of the NVIDIA card " +
+				"that control your monitors."
+		}
 		if UntestedGraphicsCardNote(hostFacts) != "" {
 			entry += " Untested with this kind of card."
 		}
@@ -216,7 +238,7 @@ func displaySummary(display box.Display, hostFacts host.Host) string {
 		summary = "programs in the box can show windows and read the clipboard at any time; " +
 			"they cannot see other windows or keystrokes."
 	default:
-		summary = "programs in the box can capture your screen and send keystrokes to other programs."
+		summary = "programs in the box can capture your screen, read the clipboard and send keystrokes to other programs."
 	}
 	if display == box.DisplayWaylandAndX11 {
 		summary += " Through X11 they can also observe and control programs that still use X11."

@@ -33,18 +33,19 @@ func run() error {
 	}
 
 	app := &cli.App{
-		Store:       box.StoreFor(hostFacts.HomeDirectory, os.Getenv),
-		Host:        hostFacts,
-		Output:      os.Stdout,
-		ErrorOutput: os.Stderr,
-		Input:       os.Stdin,
-		RunWizard:   wizard.Run,
-		PickBox:     picker.Run,
-		CanBind:     ports.CanBind,
+		Store:              box.StoreFor(hostFacts.HomeDirectory, os.Getenv),
+		Host:               hostFacts,
+		Output:             os.Stdout,
+		ErrorOutput:        os.Stderr,
+		Input:              os.Stdin,
+		RunWizard:          wizard.Run,
+		PickBox:            picker.Run,
+		CanBind:            ports.CanBind,
+		DescribeNvidiaCard: host.DescribeNvidiaCard,
 
 		WatchInterrupt: watchInterrupt,
 	}
-	app.Podman = podman.NewClient(app.WatchPodman(podman.NewRealRunner(os.Getenv)))
+	app.Podman = podman.NewClient(app.WatchPodman(podman.NewRealRunner(os.Getenv)), app.Store.DeviceDescriptionDirectory())
 
 	// Without its log aibox still works; the user is told, because they may rely on it.
 	activity, logFile, err := activitylog.Open(app.Store.ActivityLogPath())

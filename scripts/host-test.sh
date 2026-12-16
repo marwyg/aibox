@@ -166,7 +166,29 @@ fi
 in_box 'sudo rm ~/host-share/root-file'
 check "the box has its own process list" test "$(podman exec "$container" sh -c 'ls -d /proc/[0-9]* | wc -l')" -lt "$(ls -d /proc/[0-9]* | wc -l)"
 check "the box does not see the environment of this computer" sh -c "! podman exec '$container' printenv XDG_SESSION_ID"
-check "the box has no devices that control monitors" sh -c "! podman exec '$container' sh -c 'ls /dev/dri/card* 2>/dev/null | grep -q .'"
+# /dev/dri/card* belong to every graphics card, /dev/nvidia-modeset to NVIDIA's
+# driver. A box with an NVIDIA card and windows gets NVIDIA's own ones, because
+# windows drawn by the card need them (see docs/SECURITY.md). No box gets those
+# of another card.
+monitor_devices="$(podman exec "$container" sh -c 'ls /dev/dri/card* /dev/nvidia-modeset 2>/dev/null' | tr '\n' ' ')"
+if [ "$gpu" = "true" ] && [ "$display" != "off" ] && [ -e /proc/driver/nvidia/version ]; then
+	not_nvidia=""
+	for device in $monitor_devices; do
+		[ "$device" = "/dev/nvidia-modeset" ] && continue
+		driver="$(basename "$(readlink "/sys/class/drm/$(basename "$device")/device/driver")")"
+		[ "$driver" = "nvidia" ] || not_nvidia="${not_nvidia} ${device} (driver: ${driver})"
+	done
+	if [ -n "$monitor_devices" ] && [ -z "$not_nvidia" ]; then
+		pass "a box with windows gets the monitor devices of the NVIDIA card (${monitor_devices% }), and of no other card"
+	else
+		fail "a box with windows gets the monitor devices of the NVIDIA card, and of no other card" \
+			"in the box: ${monitor_devices:-none}; not NVIDIA's:${not_nvidia:- none}"
+	fi
+elif [ -z "$monitor_devices" ]; then
+	pass "the box has no devices that control monitors"
+else
+	fail "the box has no devices that control monitors" "in the box: ${monitor_devices}"
+fi
 echo "info  SELinux label of the box: $(podman exec "$container" cat /proc/1/attr/current 2>&1 | tr -d '\0')"
 echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts host.containers.internal' 2>&1 || echo 'not known')"
 
@@ -221,11 +243,16 @@ case "$display" in
 	x11_socket="/tmp/.X11-unix/X$(in_box 'echo ${DISPLAY#:}' | cut -d. -f1)"
 	check "DISPLAY names a socket in the box" in_box "test -S '$x11_socket'"
 	check "the box can connect to the X11 socket" in_box "python3 -c '$connect_to_socket' '$x11_socket'"
-	check "the key of the X server is in the box, readable by the box user only" in_box 'test "$(stat -c "%U %a" "$XAUTHORITY")" = "$(id -un) 600"'
-	# This sends the first message of the X11 protocol with the key from the file
-	# that XAUTHORITY names; the server answers 1 for "accepted". Without a key,
-	# GNOME and KDE turn every program away.
-	check "the X server accepts the box user with the key that aibox copied in" in_box "python3 - '$x11_socket' <<'PYTHON'
+	# aibox copies the key of the X server into the box when the host computer has
+	# one (XAUTHORITY or ~/.Xauthority), as GNOME and KDE do. Some desktops, such
+	# as Hyprland, start Xwayland without a key and let in every program of the
+	# user instead ("SI:localuser" in `xhost`), which includes the box user.
+	if [ -f "${XAUTHORITY:-}" ] || [ -f "$HOME/.Xauthority" ]; then
+		check "the key of the X server is in the box, readable by the box user only" in_box 'test "$(stat -c "%U %a" "$XAUTHORITY")" = "$(id -un) 600"'
+		# This sends the first message of the X11 protocol with the key from the file
+		# that XAUTHORITY names; the server answers 1 for "accepted". Without a key,
+		# GNOME and KDE turn every program away.
+		check "the X server accepts the box user with the key that aibox copied in" in_box "python3 - '$x11_socket' <<'PYTHON'
 import os, socket, struct, sys
 
 def fields(data):
@@ -251,6 +278,16 @@ connection.connect(sys.argv[1])
 connection.sendall(struct.pack('<BxHHHHxx', 0x6c, 11, 0, len(name), len(key)) + padding(name) + padding(key))
 sys.exit(0 if connection.recv(1) == b'\\x01' else 'the X server refused the key')
 PYTHON"
+	else
+		echo "info  this host computer has no key of the X server; xhost says: $(DISPLAY="${DISPLAY:-}" xhost 2>&1 | tr '\n' ' ')"
+		check "the X server accepts the box user without a key" in_box "python3 - '$x11_socket' <<'PYTHON'
+import socket, struct, sys
+connection = socket.socket(socket.AF_UNIX)
+connection.connect(sys.argv[1])
+connection.sendall(struct.pack('<BxHHHHxx', 0x6c, 11, 0, 0, 0))
+sys.exit(0 if connection.recv(1) == b'\\x01' else 'the X server refused the box user')
+PYTHON"
+	fi
 	;;
 esac
 [ "$display" = "off" ] && skip "display (switched off for this box)"
@@ -261,6 +298,18 @@ if [ "$gpu" = "true" ]; then
 	check "a render device is usable by the box user" in_box 'for device in /dev/dri/renderD*; do test -r "$device" && test -w "$device" && exit 0; done; exit 1'
 	if [ -e /proc/driver/nvidia/version ]; then
 		check "nvidia-smi works in the box" in_box 'nvidia-smi'
+		# The box gets only some of the card's devices (see docs/SECURITY.md).
+		# CUDA is what AI work needs; libcuda comes from the host with the driver.
+		check "CUDA works in the box" in_box "python3 -c '
+import ctypes, sys
+cuda = ctypes.CDLL(\"libcuda.so.1\")
+context, memory, device = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_int()
+for status in (cuda.cuInit(0), cuda.cuDeviceGet(ctypes.byref(device), 0),
+               cuda.cuCtxCreate_v2(ctypes.byref(context), 0, device),
+               cuda.cuMemAlloc_v2(ctypes.byref(memory), 64 * 1024 * 1024)):
+    if status != 0:
+        sys.exit(\"CUDA error %d\" % status)
+'"
 	fi
 elif [ "$test_gpu" = "false" ]; then
 	skip "GPU (this computer has no graphics card)"

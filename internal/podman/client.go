@@ -11,11 +11,31 @@ import (
 // Client offers the podman operations aibox needs, one method each.
 type Client struct {
 	runner Runner
+
+	// deviceDescriptionDirectory is the only folder from which podman may take
+	// descriptions of devices ("CDI specifications") for a box. See
+	// deviceDescriptionFlag.
+	deviceDescriptionDirectory string
 }
 
 // NewClient returns a Client that runs podman through the given runner.
-func NewClient(runner Runner) Client {
-	return Client{runner: runner}
+// deviceDescriptionDirectory is aibox's folder of device descriptions
+// (box.Store.DeviceDescriptionDirectory).
+func NewClient(runner Runner, deviceDescriptionDirectory string) Client {
+	return Client{runner: runner, deviceDescriptionDirectory: deviceDescriptionDirectory}
+}
+
+// deviceDescriptionFlag makes podman take descriptions of devices from aibox's
+// folder only, instead of /etc/cdi and /var/run/cdi. The NVIDIA Container Toolkit
+// puts a description of the NVIDIA graphics card there that gives a container
+// every device of the card, also the ones that control monitors; aibox writes its
+// own descriptions, which give these only to a box that may open windows, and
+// this flag makes sure that a box can get no other. Podman reads the descriptions when it starts a container, so the flag is
+// needed at every start, not only when the container is created; a box started
+// without it by plain `podman start` cannot find its graphics card and does not
+// start. Podman accepts this global flag after the command word too.
+func (client Client) deviceDescriptionFlag() string {
+	return "--cdi-spec-dir=" + client.deviceDescriptionDirectory
 }
 
 // Version returns the version of the installed podman, for example "5.8.9". It
@@ -30,8 +50,8 @@ func (client Client) Version() (string, error) {
 }
 
 // MinimumMajorVersion is the oldest major version of podman that aibox is made
-// for. The documents promise it, and `aibox doctor` checks it. aibox has only ever
-// run on podman 5.8; older versions of podman 5 are expected to work.
+// for. The documents promise it, and `aibox doctor` checks it. aibox has run on
+// podman 5.8 and 6.2; older versions of podman 5 are expected to work.
 const MinimumMajorVersion = 5
 
 // IsTooOld reports whether a version as podman prints it, for example "4.9.3",
@@ -87,7 +107,9 @@ func (client Client) ImageID(name string) (string, error) {
 // `podman create` followed by the image name, as container.CreateArguments
 // returns them; this package does not look inside them.
 func (client Client) CreateContainer(flagsAndImage []string) error {
-	arguments := append([]string{"create"}, flagsAndImage...)
+	// Podman 6.2 does not read the descriptions of devices yet when it creates a
+	// container, but an older or newer version might.
+	arguments := append([]string{"create", client.deviceDescriptionFlag()}, flagsAndImage...)
 	if _, err := client.runner.RunCaptured(arguments...); err != nil {
 		return fmt.Errorf("creating the container: %w", err)
 	}
@@ -96,7 +118,7 @@ func (client Client) CreateContainer(flagsAndImage []string) error {
 
 // StartContainer starts a container. Starting a running container changes nothing.
 func (client Client) StartContainer(name string) error {
-	if _, err := client.runner.RunCaptured("start", name); err != nil {
+	if _, err := client.runner.RunCaptured("start", client.deviceDescriptionFlag(), name); err != nil {
 		return fmt.Errorf("starting the container %q: %w", name, err)
 	}
 	return nil

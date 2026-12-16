@@ -14,6 +14,8 @@ func TestDisplayExposureDependsOnTheDesktop(t *testing.T) {
 	kde.Desktop = "KDE"
 	sway := waylandHost()
 	sway.Desktop = "sway"
+	hyprland := waylandHost()
+	hyprland.Desktop = "Hyprland"
 
 	tests := []struct {
 		name    string
@@ -24,11 +26,13 @@ func TestDisplayExposureDependsOnTheDesktop(t *testing.T) {
 		{"says nothing for a box without display", box.DisplayOff, gnome, ""},
 		{"says that GNOME keeps programs apart", box.DisplayWayland, gnome, "cannot see other windows"},
 		{"says that KDE shares the clipboard", box.DisplayWayland, kde, "clipboard at any time"},
-		{"says that other Wayland desktops protect nothing", box.DisplayWayland, sway, "capture your screen"},
+		{"says that other Wayland desktops protect nothing", box.DisplayWayland, sway, "capture your screen, read the clipboard and send keystrokes"},
+		// Tried in a box on Hyprland: screen, clipboard and keystrokes.
+		{"says what a box can do on Hyprland", box.DisplayWayland, hyprland, "capture your screen, read the clipboard and send keystrokes"},
 		{"names every case when there is no desktop session", box.DisplayWayland, hostWithoutDesktop(), "depends on the desktop"},
-		{"adds what X11 programs on a Wayland desktop expose", box.DisplayWaylandAndX11, gnome, "still use X11"},
+		{"adds what X11 programs on a Wayland desktop expose", box.DisplayWaylandAndX11, gnome, "watch and control older programs, such as many Electron apps"},
 		{"says that an X11 desktop exposes everything", box.DisplayX11, x11Host(), "every keystroke"},
-		{"mentions SELinux where it is switched off", box.DisplayWayland, gnome, "switch off SELinux"},
+		{"mentions SELinux where it is switched off", box.DisplayWayland, gnome, "switches off SELinux"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -68,16 +72,24 @@ func TestTheFixedExposureSentencesSayWhatMatters(t *testing.T) {
 }
 
 func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
-	// The one kind of computer aibox has run on: GNOME on Wayland with the
-	// virtual graphics card of a test computer.
+	// The two computers aibox has run on: GNOME on Wayland with the virtual
+	// graphics card of a virtual machine, and Hyprland on Wayland with an AMD
+	// and an NVIDIA card.
 	tested := waylandHost()
 	tested.GPUDrivers = []string{"virtio_gpu"}
+	hyprland := tested
+	hyprland.Desktop = "Hyprland"
+	hyprland.RenderDevices = []string{"/dev/dri/renderD128", "/dev/dri/renderD129"}
+	hyprland.GPUDrivers = []string{"amdgpu", "nvidia"}
+	hyprland.NvidiaDriverLoaded, hyprland.NvidiaContainerToolkitReady = true, true
 	kde := tested
 	kde.Desktop = "KDE"
 	sway := tested
 	sway.Desktop = "sway"
-	realCard := tested
-	realCard.GPUDrivers = []string{"amdgpu"}
+	intelCard := tested
+	intelCard.GPUDrivers = []string{"i915"}
+	nvidiaOnCommunityDriver := tested
+	nvidiaOnCommunityDriver.GPUDrivers = []string{"nouveau"}
 
 	for _, check := range []struct {
 		name            string
@@ -86,12 +98,13 @@ func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 		wantDisplayNote string // "" when nothing may be marked
 		wantCardNote    string
 	}{
-		{"the tested computer", tested, box.DisplayWayland, "", ""},
+		{"the tested computer with GNOME", tested, box.DisplayWayland, "", ""},
+		{"the tested computer with Hyprland", hyprland, box.DisplayWaylandAndX11, "", ""},
 		{"KDE Plasma", kde, box.DisplayWayland, "may be able to do more here, up to sending keystrokes", ""},
 		{"Sway", sway, box.DisplayWayland, "Untested: aibox has not been tried on this desktop yet", ""},
 		{"an X11 desktop", x11Host(), box.DisplayX11, "Untested: aibox has not been tried on this desktop yet", "Untested"},
-		{"a real AMD card", realCard, box.DisplayWayland, "", "only been tried with the virtual graphics card"},
-		{"an NVIDIA card", nvidiaHost(), box.DisplayWayland, "", "not been tried with an NVIDIA card yet"},
+		{"an Intel card", intelCard, box.DisplayWayland, "", "Untested: aibox has not been tried with this kind of graphics card yet"},
+		{"an NVIDIA card on the community driver", nvidiaOnCommunityDriver, box.DisplayWayland, "", "Untested"},
 		// Over SSH nothing is known about the desktop, so nothing is claimed about it.
 		{"no desktop session", hostWithoutDesktop(), box.DisplayWayland, "", ""},
 	} {
@@ -155,7 +168,7 @@ func TestTheShortSummarySaysTheSameAsTheFullSentences(t *testing.T) {
 			"SELinux: switched off for this box",
 		}, []string{"capture your screen"}},
 		{"KDE Plasma", Summary(openBox(kde), kde), []string{"read the clipboard at any time"}, []string{"while focused"}},
-		{"Sway", Summary(withDisplay(openBox(sway), box.DisplayWayland), sway), []string{"capture your screen and send keystrokes to other programs"}, []string{"cannot see other windows"}},
+		{"Sway", Summary(withDisplay(openBox(sway), box.DisplayWayland), sway), []string{"capture your screen, read the clipboard and send keystrokes to other programs"}, []string{"cannot see other windows"}},
 		{"Wayland and X11", Summary(withX11, gnome), []string{"Through X11 they can also observe and control programs"}, nil},
 		{"X11 desktop", Summary(onlyX11, x11Host()), []string{"read every keystroke and window, and control other programs"}, []string{"cannot see"}},
 	} {

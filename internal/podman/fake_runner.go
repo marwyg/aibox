@@ -14,7 +14,7 @@ import (
 //
 //	fake := &podman.FakeRunner{}
 //	fake.Respond([]string{"version"}, "5.8.9\n", nil)
-//	client := podman.NewClient(fake)
+//	client := podman.NewClient(fake, "/home/anna/.local/share/aibox/devices")
 type FakeRunner struct {
 	// Calls lists every call made so far, oldest first.
 	Calls []Call

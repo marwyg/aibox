@@ -122,6 +122,10 @@ func TestCreateArgumentsMatchGoldenFiles(t *testing.T) {
 	}
 }
 
+// anyNvidiaDevice is the beginning of the argument for both of aibox's
+// descriptions of the NVIDIA card (see nvidiaAccess).
+const anyNvidiaDevice = "--device=aibox.local/nvidia"
+
 func compareWithGoldenFile(t *testing.T, fileName, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", fileName)
@@ -166,8 +170,8 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 	hostWithoutToolkit := nvidiaHost()
 	hostWithoutToolkit.NvidiaContainerToolkitReady = false
 
-	hostWithStaleToolkitFile := waylandHost()
-	hostWithStaleToolkitFile.NvidiaContainerToolkitReady = true
+	hostWithToolkitButNoDriver := waylandHost()
+	hostWithToolkitButNoDriver.NvidiaContainerToolkitReady = true
 
 	renderGPUOnlyBox := minimalBox(waylandHost())
 	renderGPUOnlyBox.GPU = true
@@ -235,27 +239,53 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 			name:    "turns the SELinux label off once when the display and NVIDIA both need it",
 			box:     openBox(nvidiaHost()),
 			host:    nvidiaHost(),
-			present: []string{"--security-opt=label=disable", "--device=/dev/dri/renderD128", "--device=nvidia.com/gpu=all"},
+			present: []string{"--security-opt=label=disable", "--device=/dev/dri/renderD128", nvidiaForWindows.deviceArgument()},
 		},
 		{
 			name:    "turns the SELinux label off for NVIDIA even when no display is shared",
 			box:     gpuOnlyBox,
 			host:    nvidiaHost(),
-			present: []string{"--security-opt=label=disable", "--device=nvidia.com/gpu=all"},
+			present: []string{"--security-opt=label=disable", nvidiaForComputing.deviceArgument()},
 			absent:  []string{"--shm-size"},
 		},
 		{
-			name:    "passes only the render devices when the NVIDIA Container Toolkit is not set up",
+			name:    "gives the NVIDIA card with its monitor devices only to a box that may open windows",
+			box:     openBox(nvidiaHost()),
+			host:    nvidiaHost(),
+			present: []string{nvidiaForWindows.deviceArgument()},
+			absent:  []string{nvidiaForComputing.deviceArgument()},
+		},
+		{
+			name:    "gives the NVIDIA card without its monitor devices to a box without windows",
+			box:     gpuOnlyBox,
+			host:    nvidiaHost(),
+			present: []string{nvidiaForComputing.deviceArgument()},
+			absent:  []string{nvidiaForWindows.deviceArgument()},
+		},
+		{
+			name:    "marks a box that gets the NVIDIA card, so that aibox can say why it cannot start without it",
+			box:     gpuOnlyBox,
+			host:    nvidiaHost(),
+			present: []string{"--label=" + box.NvidiaCardLabel + "=true"},
+		},
+		{
+			name:   "does not mark a box that gets only the render devices",
+			box:    renderGPUOnlyBox,
+			host:   waylandHost(),
+			absent: []string{"--label=" + box.NvidiaCardLabel},
+		},
+		{
+			name:    "passes only the render devices when the NVIDIA Container Toolkit is not installed",
 			box:     openBox(hostWithoutToolkit),
 			host:    hostWithoutToolkit,
 			present: []string{"--device=/dev/dri/renderD128"},
-			absent:  []string{"--device=nvidia.com"},
+			absent:  []string{anyNvidiaDevice},
 		},
 		{
-			name:   "ignores a CDI specification left behind when the NVIDIA driver is gone",
-			box:    openBox(hostWithStaleToolkitFile),
-			host:   hostWithStaleToolkitFile,
-			absent: []string{"--device=nvidia.com"},
+			name:   "passes no NVIDIA card when the toolkit is installed but the NVIDIA driver is not loaded",
+			box:    openBox(hostWithToolkitButNoDriver),
+			host:   hostWithToolkitButNoDriver,
+			absent: []string{anyNvidiaDevice},
 		},
 		{
 			name:   "passes no GPU when the box does not want one",
@@ -290,7 +320,7 @@ func TestCreateArgumentsEdgeCases(t *testing.T) {
 			box:     renderGPUOnlyBox,
 			host:    hostWithoutToolkit,
 			present: []string{"--device=/dev/dri/renderD128"},
-			absent:  []string{"--security-opt", "--device=nvidia.com"},
+			absent:  []string{"--security-opt", anyNvidiaDevice},
 		},
 		{
 			name:    "publishes the largest number of ports as one range on 127.0.0.1",
@@ -410,10 +440,19 @@ func problemWithFlag(flagName, value string, resolvedBox box.Box, hostFacts host
 		if !resolvedBox.GPU {
 			return "the box did not ask for the GPU"
 		}
-		if !slices.Contains(hostFacts.RenderDevices, value) && value != "nvidia.com/gpu=all" {
-			return "this is not a GPU device for rendering"
+		switch {
+		case slices.Contains(hostFacts.RenderDevices, value):
+			return ""
+		case "--device="+value == nvidiaForComputing.deviceArgument():
+			return ""
+		case "--device="+value == nvidiaForWindows.deviceArgument():
+			// This description includes the devices that control monitors.
+			if !sharesDisplay(resolvedBox, hostFacts) {
+				return "a box without windows must not get the devices that control monitors"
+			}
+			return ""
 		}
-		return ""
+		return "this is not a GPU device for rendering"
 
 	case "--network":
 		if value != "pasta:--host-lo-to-ns-lo" {
@@ -443,16 +482,21 @@ func problemWithFlag(flagName, value string, resolvedBox box.Box, hostFacts host
 		if value != "label=disable" {
 			return "only the SELinux label may be switched off"
 		}
-		sharesWayland := resolvedBox.Display.UsesWayland() && hostFacts.HasWayland()
-		sharesX11 := hostFacts.HasX11() && (resolvedBox.Display == box.DisplayX11 || (resolvedBox.Display == box.DisplayWaylandAndX11 && sharesWayland))
-		sharesDisplay := sharesWayland || sharesX11
 		passesNvidia := resolvedBox.GPU && hostFacts.NvidiaDriverLoaded && hostFacts.NvidiaContainerToolkitReady
-		if !sharesDisplay && !passesNvidia {
+		if !sharesDisplay(resolvedBox, hostFacts) && !passesNvidia {
 			return "nothing in this box needs SELinux switched off"
 		}
 		return ""
 	}
 	return "this flag is not on the list of flags a box may get"
+}
+
+// sharesDisplay says, independently of package container, whether a box with
+// these settings may open windows on this host.
+func sharesDisplay(resolvedBox box.Box, hostFacts host.Host) bool {
+	sharesWayland := resolvedBox.Display.UsesWayland() && hostFacts.HasWayland()
+	sharesX11 := hostFacts.HasX11() && (resolvedBox.Display == box.DisplayX11 || (resolvedBox.Display == box.DisplayWaylandAndX11 && sharesWayland))
+	return sharesWayland || sharesX11
 }
 
 func TestCreateArgumentsAreFlagsFollowedByTheImage(t *testing.T) {

@@ -74,7 +74,7 @@ func TestChoosingX11OnAWaylandDesktop(t *testing.T) {
 	session.open("Open windows on your desktop")
 	session.expectText("> Yes — Wayland programs only (current)", "They cannot see other windows or read keys typed into other programs")
 	session.press("down")
-	session.expectText("> Yes — also older X11 programs", "Security:", "observe and control programs that still use X11")
+	session.expectText("> Yes — also older X11 programs", "Security:", "watch and control older programs")
 	session.press("enter")
 
 	if session.model.draft.Display != box.DisplayWaylandAndX11 {

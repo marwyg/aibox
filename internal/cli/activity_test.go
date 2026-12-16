@@ -21,7 +21,8 @@ func TestTheActivityLogRecordsACommandFromStartToEnd(t *testing.T) {
 		"saved the settings of new box \"webshop\":",
 		"    release = \"latest\"",
 		"ran: podman build --tag localhost/aibox-webshop",
-		"ran: podman create --name=aibox-webshop",
+		"ran: podman create --cdi-spec-dir=",
+		" --name=aibox-webshop ",
 		"→ ok, 0.00 s",
 		"] finished\n",
 	} {
@@ -124,7 +125,7 @@ func TestVerboseShowsEveryPodmanCommandBeforeItRuns(t *testing.T) {
 	test.mustRun(t, "start", "webshop", "--verbose")
 
 	shown := test.errorOutput.String()
-	assertContains(t, shown, "+ podman start aibox-webshop\n")
+	assertContains(t, shown, "+ podman start --cdi-spec-dir="+test.Store.DeviceDescriptionDirectory()+" aibox-webshop\n")
 	if strings.Contains(test.output.String(), "+ podman") {
 		t.Error("--verbose must write to the error output, not mix with the normal output")
 	}

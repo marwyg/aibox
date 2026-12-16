@@ -95,11 +95,15 @@ func (app *App) checkPodman() finding {
 func (app *App) checkDisplay() finding {
 	switch {
 	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandProtectsNothing:
+		warning := "This desktop does not keep programs apart the way GNOME and KDE Plasma do: a box that may\n" +
+			"open windows can capture your screen, read the clipboard and send keystrokes to other\n" +
+			"programs. aibox therefore does not recommend letting boxes open windows here."
+		if app.Host.DesktopIsTested() {
+			// A note, not "ok": aibox does not recommend what this desktop allows.
+			return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + ").", warning}
+		}
 		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + "), untested with aibox.",
-			"This desktop does not keep programs apart the way GNOME and KDE Plasma do: a box that may\n" +
-				"open windows can capture your screen and send keystrokes to other programs. aibox\n" +
-				"therefore does not recommend letting boxes open windows here.\n" +
-				untestedAdvice}
+			warning + "\n" + untestedAdvice}
 	case app.Host.HasWayland() && app.Host.WaylandProtection() == host.WaylandSharesClipboard:
 		// A note, not "ok": besides the clipboard there is an open suspicion.
 		return finding{levelNote, "Desktop: Wayland session found (" + app.Host.Desktop + "), untested with aibox.",
@@ -130,8 +134,8 @@ func (app *App) checkX11Key() finding {
 	if app.Host.XAuthorityFile == "" {
 		return finding{levelNote, "X11: the key of the X server was not found.",
 			"Neither the XAUTHORITY variable nor ~/.Xauthority names a key file. Boxes that may use\n" +
-				"X11 can only open windows if the X server lets your user in without a key. GNOME and\n" +
-				"KDE Plasma do not."}
+				"X11 can only open windows if the X server lets your user in without a key. Hyprland\n" +
+				"does, and the user in a box counts as you; GNOME and KDE Plasma do not."}
 	}
 	return finding{level: levelGood, summary: "X11: the key of the X server was found. Boxes that may use X11 " +
 		"get it every time they are started or entered."}
@@ -141,9 +145,11 @@ func (app *App) checkGraphicsCard() finding {
 	switch {
 	case app.Host.NvidiaDriverLoaded && !app.Host.NvidiaContainerToolkitReady:
 		return finding{levelNote, "Graphics card: NVIDIA driver found, but podman cannot use it yet.",
-			"Set up the NVIDIA Container Toolkit (on Fedora):\n\n" +
+			"Install the NVIDIA Container Toolkit (on Fedora):\n\n" +
 				container.NvidiaToolkitSetupCommands +
 				"\naibox never runs sudo itself."}
+	case app.Host.NvidiaDriverLoaded && app.Host.GraphicsCardIsTested():
+		return finding{level: levelGood, summary: "Graphics card: NVIDIA card found and ready for podman."}
 	case app.Host.NvidiaDriverLoaded:
 		return finding{levelGood, "Graphics card: NVIDIA card found and ready for podman, untested with aibox.",
 			untestedAdvice}

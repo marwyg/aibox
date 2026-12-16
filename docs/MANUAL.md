@@ -15,20 +15,27 @@ Contents: [What is tested](#what-is-tested) · [What you get](#what-you-get) ·
 
 ## What is tested
 
-**aibox is an alpha version.** It works, but it has run with real containers on one kind of
-computer only: Fedora 44 with GNOME on Wayland, podman 5.8 and a virtual graphics card.
+**aibox is an alpha version.** It works, but it has run with real containers on two computers
+only:
+
+- Fedora 44 with GNOME on Wayland, podman 5.8 and the virtual graphics card of a virtual
+  machine.
+- Fedora 45 with Hyprland on Wayland (windows through Wayland and through X11), podman 6.2,
+  an AMD Radeon 780M and an NVIDIA RTX 5070 Ti in the same computer. PyTorch (computing and
+  training on the NVIDIA card), CUDA, Vulkan and OpenGL were used in boxes there.
+
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
 
-What aibox says about anything else was never checked on real hardware: KDE Plasma, Sway,
-Hyprland and other Wayland desktops, X11 desktops, NVIDIA cards, real AMD and Intel cards,
-and other distributions on the host. Wherever aibox tells you about one of these, in the
+What aibox says about anything else was never checked on real hardware: KDE Plasma, Sway and
+other Wayland desktops, X11 desktops, Intel cards, NVIDIA cards on the community driver
+"nouveau", and other distributions on the host. Wherever aibox tells you about one of these, in the
 settings menu, in `aibox doctor` or in [docs/SECURITY.md](SECURITY.md), it marks the
 statement with the word **untested**. If you have such a computer, run
 `scripts/host-test.sh` and report what it says; that is how a mark goes away.
 
 Linux only. Fedora is the first supported distribution inside a box; the host can be any Linux
-with podman 5 or newer (aibox is tested with podman 5.8). `aibox doctor` tells you when your
+with podman 5 or newer (aibox is tested with podman 5.8 and 6.2). `aibox doctor` tells you when your
 podman is too old.
 
 ## What you get
@@ -254,6 +261,7 @@ Two habits that matter:
 | `~/.local/share/aibox/boxes/<name>/Containerfile` | The generated Containerfile, so you can read exactly what the box is built from. |
 | `~/.local/share/aibox/boxes/<name>/build.log` | Everything podman printed during the last build of the box. |
 | `~/.local/share/aibox/aibox.log` | The activity log (see below). |
+| `~/.local/share/aibox/devices/nvidia.json`, `nvidia-windows.json` | The NVIDIA graphics card as boxes get it: for boxes without windows without the devices that control monitors, for boxes that may open windows with them (see [SECURITY.md](SECURITY.md#graphics-card-gpu)). Written anew before a box with the card is created or started. |
 | `~/aibox/<name>/` | The shared folder (the location can be changed in the menu). |
 
 In podman, a box is the container `aibox-<name>`, the image `localhost/aibox-<name>` and the
@@ -360,8 +368,8 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU and memory limits,
   distributions other than Fedora.
-- aibox has been tested with real containers on Fedora 44 with GNOME on Wayland only (see
-  [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
+- aibox has been tested with real containers on two computers only, one with GNOME and one with
+  Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
   please run it and report what fails.
 
 ## Development

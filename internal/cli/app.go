@@ -10,9 +10,9 @@
 //	ports.go  the steps that pick the forwarded ports of a box
 //	root.go   the `aibox` command that holds all the others
 //
-// Two smaller steps live with the command they are named after: ensureRunning in
-// start.go (also used by enter) and chooseAndSaveDefaults in setup.go (also used
-// by create).
+// Three smaller steps live with the command they are named after: ensureRunning
+// in start.go (also used by enter), saveNvidiaDescriptions in start.go (also used
+// by build.go) and chooseAndSaveDefaults in setup.go (also used by create).
 package cli
 
 import (
@@ -62,6 +62,10 @@ type App struct {
 	// CanBind reports whether a port on the host is free right now. It is
 	// ports.CanBind in the real program.
 	CanBind func(port int) bool
+
+	// DescribeNvidiaCard asks the NVIDIA Container Toolkit for the description of
+	// the NVIDIA graphics card. It is host.DescribeNvidiaCard in the real program.
+	DescribeNvidiaCard func() ([]byte, error)
 
 	// WatchInterrupt starts catching ctrl+c, so that aibox outlives it and can
 	// say what state it leaves behind. interrupted reports whether ctrl+c was

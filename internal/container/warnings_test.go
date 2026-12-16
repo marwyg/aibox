@@ -67,14 +67,13 @@ func TestWarnings(t *testing.T) {
 			},
 		},
 		{
-			name: "gives the commands that set up the NVIDIA Container Toolkit",
+			name: "gives the command that installs the NVIDIA Container Toolkit",
 			box:  openBox(hostWithoutToolkit),
 			host: hostWithoutToolkit,
 			warnings: [][]string{
 				{
 					"NVIDIA Container Toolkit",
 					"sudo dnf install nvidia-container-toolkit",
-					"sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml",
 					"aibox never runs sudo itself",
 				},
 			},

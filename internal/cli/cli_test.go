@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,13 +65,19 @@ func newTestApp(t *testing.T) *testApp {
 			return "", false, picker.ErrNoTerminal
 		},
 		CanBind: func(int) bool { return true },
+		// Only a host with an NVIDIA card has a reason to ask the toolkit. The
+		// tests about NVIDIA give their own answer (see nvidia_test.go).
+		DescribeNvidiaCard: func() ([]byte, error) {
+			t.Error("aibox asked the NVIDIA Container Toolkit, but the box gets no NVIDIA card")
+			return nil, errors.New("no NVIDIA card")
+		},
 		// The built-in agents; the user's file, in the temporary home directory, does not exist.
 		Agents:      builtinAgentsFor(homeDirectory),
 		Activity:    activitylog.New(test.activity, 4711, func() time.Time { return time.Date(2026, 11, 27, 14, 0, 0, 0, time.UTC) }),
 		ErrorOutput: test.errorOutput,
 	}
 	// Every test runs podman through the same watcher as the real program.
-	test.Podman = podman.NewClient(test.WatchPodman(test.podman))
+	test.Podman = podman.NewClient(test.WatchPodman(test.podman), test.Store.DeviceDescriptionDirectory())
 	// The fake podman answers every question with "yes" unless told otherwise.
 	// Asked whether the home volume of a new box exists already, the true answer
 	// on a fresh computer is "no", which podman gives as exit status 1.
@@ -569,7 +576,7 @@ func TestEnterStartsAStoppedBoxAndOpensAShellAsTheBoxUser(t *testing.T) {
 
 	test.mustRun(t, "enter", "webshop")
 
-	assertContains(t, test.lastCall(t, "start").String(), "start aibox-webshop")
+	assertContains(t, test.lastCall(t, "start").String(), " aibox-webshop")
 	shell := test.lastCall(t, "exec")
 	if shell.Mode != podman.Interactive {
 		t.Errorf("the shell must be interactive, got %s", shell.Mode)
@@ -1774,22 +1781,32 @@ func TestDoctorMarksWhatAiboxWasNeverTriedWith(t *testing.T) {
 		wanted   []string
 		unwanted []string
 	}{
-		{"the tested computer", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"virtio_gpu"} },
+		{"the tested computer with GNOME", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"virtio_gpu"} },
 			[]string{"ok       Desktop: Wayland session found (GNOME).", "ok       Graphics card: found (driver: virtio_gpu)."},
 			[]string{"untested", "Untested"}},
+		{"the tested computer with Hyprland, an AMD and an NVIDIA card", func(hostFacts *host.Host) {
+			hostFacts.Desktop = "Hyprland"
+			hostFacts.RenderDevices = []string{"/dev/dri/renderD128", "/dev/dri/renderD129"}
+			hostFacts.GPUDrivers = []string{"amdgpu", "nvidia"}
+			hostFacts.NvidiaDriverLoaded, hostFacts.NvidiaContainerToolkitReady = true, true
+		}, []string{
+			"note     Desktop: Wayland session found (Hyprland).", "capture your screen, read the clipboard",
+			"ok       Graphics card: NVIDIA card found and ready for podman.",
+		}, []string{"untested", "Untested"}},
 		{"KDE Plasma", func(hostFacts *host.Host) { hostFacts.Desktop = "KDE" },
 			[]string{"note     Desktop: Wayland session found (KDE), untested with aibox.", "a box may be able to do more", "scripts/host-test.sh"},
 			[]string{"ok       Desktop"}},
-		{"Hyprland", func(hostFacts *host.Host) { hostFacts.Desktop = "Hyprland" },
-			[]string{"note     Desktop: Wayland session found (Hyprland), untested with aibox.", "capture your screen"}, nil},
+		{"Sway", func(hostFacts *host.Host) { hostFacts.Desktop = "sway" },
+			[]string{"note     Desktop: Wayland session found (sway), untested with aibox.", "capture your screen"}, nil},
 		{"an X11 desktop", func(hostFacts *host.Host) {
 			hostFacts.WaylandSocket, hostFacts.X11Socket, hostFacts.X11Display = "", "/tmp/.X11-unix/X0", ":0"
 		}, []string{"note     Desktop: X11 session found, untested with aibox."}, nil},
-		{"a real graphics card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"amdgpu"} },
-			[]string{"ok       Graphics card: found (driver: amdgpu), untested with aibox."}, nil},
-		{"an NVIDIA card", func(hostFacts *host.Host) {
-			hostFacts.NvidiaDriverLoaded, hostFacts.NvidiaContainerToolkitReady = true, true
-		}, []string{"Graphics card: NVIDIA card found and ready for podman, untested with aibox."}, nil},
+		{"an AMD card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"amdgpu"} },
+			[]string{"ok       Graphics card: found (driver: amdgpu)."}, []string{"untested"}},
+		{"an Intel card", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"i915"} },
+			[]string{"ok       Graphics card: found (driver: i915), untested with aibox."}, nil},
+		{"an NVIDIA card on the community driver", func(hostFacts *host.Host) { hostFacts.GPUDrivers = []string{"nouveau"} },
+			[]string{"ok       Graphics card: found (driver: nouveau), untested with aibox."}, nil},
 	} {
 		test := newTestApp(t)
 		test.podman.Respond([]string{"version"}, "5.8.9\n", nil)
@@ -1922,7 +1939,8 @@ func TestDoctorExplainsTheNvidiaSetup(t *testing.T) {
 
 	test.mustRun(t, "doctor")
 
-	assertContains(t, test.output.String(), "nvidia-ctk cdi generate")
+	assertContains(t, test.output.String(), "Install the NVIDIA Container Toolkit")
+	assertContains(t, test.output.String(), "sudo dnf install nvidia-container-toolkit")
 }
 
 func TestCreateRefusesASettingsFileWithAMisspelledSetting(t *testing.T) {

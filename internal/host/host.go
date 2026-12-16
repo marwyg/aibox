@@ -62,9 +62,10 @@ type Host struct {
 	// host with an NVIDIA card usually has render devices as well, so both can be
 	// true. An NVIDIA card that runs on the community driver "nouveau" has only
 	// its render device, and this field is false.
-	// NvidiaContainerToolkitReady is true when the NVIDIA Container Toolkit has
-	// generated a CDI specification, which podman needs to pass an NVIDIA GPU into
-	// a container. Without it, aibox can only explain how to set it up.
+	// NvidiaContainerToolkitReady is true when the program of the NVIDIA Container
+	// Toolkit, nvidia-ctk, is installed. aibox asks it which devices and libraries
+	// the NVIDIA GPU needs in a box (see DescribeNvidiaCard). Without it, aibox can
+	// only explain how to install it.
 	NvidiaDriverLoaded          bool
 	NvidiaContainerToolkitReady bool
 
@@ -112,26 +113,49 @@ func (host Host) HomeDirectories() []string {
 }
 
 // DesktopIsTested reports whether aibox has been run with real containers on the
-// kind of desktop this host has. So far that is GNOME on Wayland only. What aibox
-// says about every other desktop rests on that desktop's documentation, and
-// aibox says so (see package container).
+// kind of desktop this host has. So far that is GNOME and Hyprland, both on
+// Wayland (GNOME in a virtual machine with Fedora 44, Hyprland 0.57 on Fedora 45,
+// with windows through Wayland and through X11). What aibox says about every
+// other desktop rests on that desktop's documentation, and aibox says so (see
+// package container).
 func (host Host) DesktopIsTested() bool {
-	return host.HasWayland() && host.WaylandProtection() == WaylandSeparatesPrograms
+	if !host.HasWayland() {
+		return false
+	}
+	return host.WaylandProtection() == WaylandSeparatesPrograms || host.desktopIsNamed("hyprland")
 }
 
+// testedGraphicsDrivers are the kernel drivers of the graphics cards that aibox
+// has been run with real containers on: the virtual card of a test computer, an
+// AMD Radeon 780M and an NVIDIA RTX 5070 Ti, the last two in the same computer.
+var testedGraphicsDrivers = []string{"virtio_gpu", "amdgpu", "nvidia"}
+
 // GraphicsCardIsTested reports whether aibox has been run with real containers
-// on the kind of graphics card this host has. So far that is the virtual card of
-// a test computer only.
+// on the kind of graphics card this host has: whether the driver of every card
+// is one of testedGraphicsDrivers.
 func (host Host) GraphicsCardIsTested() bool {
-	if host.NvidiaDriverLoaded || len(host.GPUDrivers) == 0 {
+	if len(host.GPUDrivers) == 0 {
 		return false
 	}
 	for _, driver := range host.GPUDrivers {
-		if driver != "virtio_gpu" {
+		if !slices.Contains(testedGraphicsDrivers, driver) {
 			return false
 		}
 	}
 	return true
+}
+
+// NvidiaCardIsUsable reports whether a box can get the NVIDIA graphics card now:
+// its driver is loaded, and the NVIDIA Container Toolkit is there to describe it.
+func (host Host) NvidiaCardIsUsable() bool {
+	return host.NvidiaDriverLoaded && host.NvidiaContainerToolkitReady
+}
+
+// desktopIsNamed reports whether XDG_CURRENT_DESKTOP names this desktop. It can
+// list several names separated by colons, such as "ubuntu:GNOME", and its
+// spelling varies, so name is compared in lower case with each of them.
+func (host Host) desktopIsNamed(name string) bool {
+	return slices.Contains(strings.Split(strings.ToLower(host.Desktop), ":"), name)
 }
 
 // WaylandProtection says how well a Wayland desktop keeps the programs that show

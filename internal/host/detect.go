@@ -54,7 +54,7 @@ func detectFrom(currentUser *user.User, getenv func(name string) string, filesys
 		RenderDevices:               renderDevices,
 		GPUDrivers:                  findGPUDrivers(renderDevices, filesystemRoot),
 		NvidiaDriverLoaded:          exists(filesystemRoot, nvidiaDriverVersionFile),
-		NvidiaContainerToolkitReady: hasNvidiaContainerSpecification(filesystemRoot),
+		NvidiaContainerToolkitReady: isProgramInstalled(nvidiaToolkitProgram, getenv("PATH"), filesystemRoot),
 
 		SELinuxEnforcing: isSELinuxEnforcing(filesystemRoot),
 	}, nil
@@ -265,22 +265,13 @@ func findGPUDrivers(renderDevices []string, filesystemRoot string) []string {
 // nouveau is used through its render device like an AMD or Intel GPU.
 const nvidiaDriverVersionFile = "/proc/driver/nvidia/version"
 
-// The NVIDIA Container Toolkit describes the GPU to podman in a CDI specification
-// (Container Device Interface). These are the directories in which podman looks
-// for specifications and the file names the toolkit uses for its own.
-var (
-	containerSpecificationDirectories = []string{"/etc/cdi", "/var/run/cdi"}
-	nvidiaContainerSpecificationNames = []string{"nvidia.yaml", "nvidia.json"}
-)
-
-// hasNvidiaContainerSpecification reports whether the NVIDIA Container Toolkit has
-// written its CDI specification, so that podman can pass the NVIDIA GPU into a box.
-func hasNvidiaContainerSpecification(filesystemRoot string) bool {
-	for _, directory := range containerSpecificationDirectories {
-		for _, name := range nvidiaContainerSpecificationNames {
-			if exists(filesystemRoot, directory+"/"+name) {
-				return true
-			}
+// isProgramInstalled reports whether one of the folders in the PATH variable
+// holds a program with this name, as the shell would find it. Folders given
+// without a full path are skipped: they depend on the folder aibox is started in.
+func isProgramInstalled(name, pathVariable, filesystemRoot string) bool {
+	for _, folder := range filepath.SplitList(pathVariable) {
+		if filepath.IsAbs(folder) && exists(filesystemRoot, filepath.Join(folder, name)) {
+			return true
 		}
 	}
 	return false

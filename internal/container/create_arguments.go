@@ -162,8 +162,19 @@ func CreateArguments(resolvedBox box.Box, hostFacts host.Host) []string {
 
 	if shared.nvidia {
 		// NVIDIA's driver also needs its own device files and libraries inside the
-		// box. The NVIDIA Container Toolkit describes them to podman under this name.
-		arguments = append(arguments, "--device=nvidia.com/gpu=all")
+		// box. aibox describes them to podman under its own name, in two ways: for
+		// a box without windows without the devices that control monitors, and for
+		// a box that may open windows with them, because windows drawn by the card
+		// need them (see NvidiaDescriptions). Podman reads the description from
+		// aibox's folder, which podman.Client names at every create and start.
+		access := nvidiaForComputing
+		if shared.nvidiaWithWindows {
+			access = nvidiaForWindows
+		}
+		arguments = append(arguments, access.deviceArgument())
+
+		// The box cannot start without the card; the label lets aibox say why.
+		arguments = append(arguments, "--label="+box.NvidiaCardLabel+"=true")
 	}
 
 	if shared.withoutSELinux {

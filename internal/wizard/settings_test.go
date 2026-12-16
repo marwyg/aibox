@@ -188,7 +188,7 @@ func TestDisplayChoicesOnAHeadlessHostInTheWizard(t *testing.T) {
 }
 
 func TestSELinuxIsMentionedOnlyWhereItIsActive(t *testing.T) {
-	const sentence = "switch off SELinux confinement"
+	const sentence = "switches off SELinux"
 
 	for _, enforcing := range []bool{true, false} {
 		hostFacts := waylandHost()
@@ -244,6 +244,46 @@ func TestGraphicsCardNotesAreShownInTheWizard(t *testing.T) {
 		"Note: No graphics card was found on your host computer.",
 		"Security: Programs in the box get direct access to the graphics driver",
 	)
+}
+
+// A box with an NVIDIA card gets the devices of the card that control monitors
+// only when it may open windows too, and the menu says so at the graphics card
+// setting, and nowhere else. The display setting has no room for it on some
+// desktops (see TestTheMainMenuFitsInto24Lines).
+func TestTheMenuSaysWhenTheNvidiaCardComesWithItsMonitorDevices(t *testing.T) {
+	const sentence = "With windows, the box also gets the NVIDIA devices that control your monitors: " +
+		"programs in it can read their serial numbers and may take over the screen if your desktop crashes."
+
+	cases := []struct {
+		name         string
+		nvidia       bool
+		display      box.Display
+		gpu          bool
+		wantSentence bool
+	}{
+		{"NVIDIA card, windows and graphics card", true, box.DisplayWayland, true, true},
+		{"NVIDIA card, graphics card without windows", true, box.DisplayOff, true, false},
+		{"NVIDIA card, windows without graphics card", true, box.DisplayWayland, false, false},
+		{"AMD card, windows and graphics card", false, box.DisplayWayland, true, false},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			options := createOptions()
+			options.Host.NvidiaDriverLoaded = testCase.nvidia
+			options.Host.NvidiaContainerToolkitReady = testCase.nvidia
+			options.Draft.Display = testCase.display
+			options.Draft.GPU = testCase.gpu
+			session := start(t, options)
+
+			session.goTo("Graphics card (GPU)")
+			if testCase.wantSentence {
+				session.expectText(sentence)
+			} else {
+				session.expectNoText("devices that control your monitors")
+			}
+		})
+	}
 }
 
 func TestForwardedPortsValue(t *testing.T) {

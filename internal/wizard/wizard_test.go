@@ -442,20 +442,51 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	x11.Draft.Name = "demo"
 	x11.Draft.Display = box.DisplayX11
 
+	// An NVIDIA card on a desktop that does not keep programs apart, with windows
+	// and the graphics card on: both settings speak of the devices that control
+	// monitors, besides SELinux and the untested marks.
+	nvidiaWithWindows := createOptions()
+	nvidiaWithWindows.Host.Desktop = "Hyprland"
+	nvidiaWithWindows.Host.SELinuxEnforcing = true
+	nvidiaWithWindows.Host.NvidiaDriverLoaded = true
+	nvidiaWithWindows.Host.NvidiaContainerToolkitReady = true
+	nvidiaWithWindows.Draft.Display = box.DisplayWayland
+	nvidiaWithWindows.Draft.GPU = true
+
 	// The confirm action of a running box has the longest text of all.
 	runningBox := editOptions()
 	runningBox.BoxIsRunning = true
 
-	for name, options := range map[string]Options{
+	cases := map[string]Options{
 		"create": createOptions(), "create with SELinux": fedoraDesktop,
 		"edit": editOptions(), "edit of a running box": runningBox, "setup": setupOptions(),
 		"create on KDE Plasma": kde, "create on an X11 desktop": x11,
-	} {
+		"create with an NVIDIA card and windows": nvidiaWithWindows,
+	}
+	// The notes of the display setting depend on the desktop and on the choice,
+	// so every Wayland desktop that aibox tells apart is tried with every
+	// choice, with SELinux and an NVIDIA card, which add their own sentences.
+	for _, desktop := range []string{"GNOME", "KDE", "Hyprland"} {
+		for _, display := range []box.Display{box.DisplayWayland, box.DisplayWaylandAndX11, box.DisplayX11} {
+			options := createOptions()
+			options.Host.Desktop = desktop
+			options.Host.SELinuxEnforcing = true
+			options.Host.NvidiaDriverLoaded = true
+			options.Host.NvidiaContainerToolkitReady = true
+			options.Draft.Display = display
+			options.Draft.GPU = true
+			cases["create on "+desktop+" with display "+string(display)] = options
+		}
+	}
+
+	for name, options := range cases {
 		everyScreen(t, options, 80, 24, func(screenName string, session *testSession) {
 			if height := len(session.lines()); height > 24 {
 				t.Errorf("%s, %s: the screen is %d lines high", name, screenName, height)
 			}
-			session.expectNoText("This window is too small")
+			if text := session.text(); strings.Contains(text, "This window is too small") {
+				t.Errorf("%s, %s: %s", name, screenName, text)
+			}
 		})
 	}
 }
