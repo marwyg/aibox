@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting. aibox is an alpha version that has run on two computers
+        Thank you for reporting. aibox is an alpha version that has run on three computers
         only, so reports from other computers are especially useful.
 
         A security problem (a box that can reach more than it should) does not belong here:

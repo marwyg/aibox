@@ -72,9 +72,9 @@ func TestTheFixedExposureSentencesSayWhatMatters(t *testing.T) {
 }
 
 func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
-	// The two computers aibox has run on: GNOME on Wayland with the virtual
-	// graphics card of a virtual machine, and Hyprland on Wayland with an AMD
-	// and an NVIDIA card.
+	// The computers aibox has run on: GNOME on Wayland with the virtual graphics
+	// card of a virtual machine, and Hyprland on Wayland, once with an AMD and an
+	// NVIDIA card and once with an Intel card.
 	tested := waylandHost()
 	tested.GPUDrivers = []string{"virtio_gpu"}
 	hyprland := tested
@@ -88,6 +88,8 @@ func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 	sway.Desktop = "sway"
 	intelCard := tested
 	intelCard.GPUDrivers = []string{"i915"}
+	intelCardOnNewDriver := tested
+	intelCardOnNewDriver.GPUDrivers = []string{"xe"}
 	nvidiaOnCommunityDriver := tested
 	nvidiaOnCommunityDriver.GPUDrivers = []string{"nouveau"}
 
@@ -103,7 +105,8 @@ func TestWhatWasNeverTestedIsMarkedAsUntested(t *testing.T) {
 		{"KDE Plasma", kde, box.DisplayWayland, "may be able to do more here, up to sending keystrokes", ""},
 		{"Sway", sway, box.DisplayWayland, "Untested: aibox has not been tried on this desktop yet", ""},
 		{"an X11 desktop", x11Host(), box.DisplayX11, "Untested: aibox has not been tried on this desktop yet", "Untested"},
-		{"an Intel card", intelCard, box.DisplayWayland, "", "Untested: aibox has not been tried with this kind of graphics card yet"},
+		{"an Intel card", intelCard, box.DisplayWayland, "", ""},
+		{"an Intel card on the newer driver", intelCardOnNewDriver, box.DisplayWayland, "", "Untested: aibox has not been tried with this kind of graphics card yet"},
 		{"an NVIDIA card on the community driver", nvidiaOnCommunityDriver, box.DisplayWayland, "", "Untested"},
 		// Over SSH nothing is known about the desktop, so nothing is claimed about it.
 		{"no desktop session", hostWithoutDesktop(), box.DisplayWayland, "", ""},

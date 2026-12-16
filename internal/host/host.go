@@ -127,8 +127,9 @@ func (host Host) DesktopIsTested() bool {
 
 // testedGraphicsDrivers are the kernel drivers of the graphics cards that aibox
 // has been run with real containers on: the virtual card of a test computer, an
-// AMD Radeon 780M and an NVIDIA RTX 5070 Ti, the last two in the same computer.
-var testedGraphicsDrivers = []string{"virtio_gpu", "amdgpu", "nvidia"}
+// AMD Radeon 780M and an NVIDIA RTX 5070 Ti in the same computer, and the Intel
+// card of an Arrow Lake processor. Intel's newer driver "xe" was not tried.
+var testedGraphicsDrivers = []string{"virtio_gpu", "amdgpu", "nvidia", "i915"}
 
 // GraphicsCardIsTested reports whether aibox has been run with real containers
 // on the kind of graphics card this host has: whether the driver of every card
