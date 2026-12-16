@@ -145,6 +145,12 @@ func (host Host) GraphicsCardIsTested() bool {
 	return true
 }
 
+// NvidiaCardIsUsable reports whether a box can get the NVIDIA graphics card now:
+// its driver is loaded, and the NVIDIA Container Toolkit is there to describe it.
+func (host Host) NvidiaCardIsUsable() bool {
+	return host.NvidiaDriverLoaded && host.NvidiaContainerToolkitReady
+}
+
 // desktopIsNamed reports whether XDG_CURRENT_DESKTOP names this desktop. It can
 // list several names separated by colons, such as "ubuntu:GNOME", and its
 // spelling varies, so name is compared in lower case with each of them.

@@ -54,7 +54,7 @@ func whatIsShared(resolvedBox box.Box, hostFacts host.Host) sharing {
 
 	if resolvedBox.GPU {
 		shared.renderDevices = hostFacts.RenderDevices
-		shared.nvidia = hostFacts.NvidiaDriverLoaded && hostFacts.NvidiaContainerToolkitReady
+		shared.nvidia = hostFacts.NvidiaCardIsUsable()
 	}
 
 	// Windows drawn by an NVIDIA card need its devices that control monitors.

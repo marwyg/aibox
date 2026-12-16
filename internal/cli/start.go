@@ -65,8 +65,16 @@ func (app *App) ensureRunning(savedBox box.Box) error {
 		return fmt.Errorf("box %q has settings but no container, probably because building it failed; "+
 			"run `aibox rebuild %s`", savedBox.Name, savedBox.Name)
 	case podman.ContainerStopped:
-		if found.HasNvidiaCard && !container.SharesNvidia(savedBox, app.Host) {
+		// What counts is the container the box has. The saved settings can be newer:
+		// when a build fails, the box keeps its previous container.
+		if found.HasNvidiaCard && !app.Host.NvidiaCardIsUsable() {
 			return app.nvidiaCardIsMissing(savedBox)
+		}
+		// A container that an older aibox created has no label; its settings tell.
+		if found.HasNvidiaCard || container.SharesNvidia(savedBox, app.Host) {
+			if err := app.saveNvidiaDescriptions(savedBox); err != nil {
+				return err
+			}
 		}
 		if err := app.startContainer(savedBox); err != nil {
 			return err
@@ -82,9 +90,6 @@ func (app *App) ensureRunning(savedBox box.Box) error {
 
 // startContainer starts the container of a stopped box.
 func (app *App) startContainer(savedBox box.Box) error {
-	if err := app.saveNvidiaDescriptions(savedBox); err != nil {
-		return err
-	}
 	if err := app.Podman.StartContainer(savedBox.ContainerName()); err != nil {
 		return fmt.Errorf("%w%s", err, app.hintForFailedStart(savedBox))
 	}
@@ -119,12 +124,9 @@ func (app *App) nvidiaCardIsMissing(savedBox box.Box) error {
 // that boxes get, one for boxes without windows and one for boxes that may open
 // windows (see container.NvidiaDescriptions), into aibox's folder, from which
 // podman takes them when it creates or starts a box. They are made anew every
-// time, so that they fit the driver that is installed now. A box without the
-// NVIDIA card needs neither.
+// time, so that they fit the driver that is installed now. Only a box with the
+// NVIDIA card needs them.
 func (app *App) saveNvidiaDescriptions(savedBox box.Box) error {
-	if !container.SharesNvidia(savedBox, app.Host) {
-		return nil
-	}
 	failed := func(err error) error {
 		return fmt.Errorf("preparing the NVIDIA graphics card for box %q: %w; to use the box without it, "+
 			"switch the graphics card off with `aibox edit %s`", savedBox.Name, err, savedBox.Name)

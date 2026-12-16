@@ -54,8 +54,10 @@ func (app *App) buildBox(savedBox box.Box, mode buildMode) error {
 
 	// Before the build, which takes minutes, and before the old container is
 	// removed, so that a failure here costs no time and leaves a working box as it was.
-	if err := app.saveNvidiaDescriptions(savedBox); err != nil {
-		return err
+	if container.SharesNvidia(savedBox, app.Host) {
+		if err := app.saveNvidiaDescriptions(savedBox); err != nil {
+			return err
+		}
 	}
 
 	// The image that the box has now is replaced by the build. Its id is the only

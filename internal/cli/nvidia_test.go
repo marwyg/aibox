@@ -223,3 +223,28 @@ func TestABoxBuiltWithTheNvidiaCardSaysWhyItCannotStartWithoutIt(t *testing.T) {
 		})
 	}
 }
+
+// Switching the graphics card off saves the new settings before the build. When
+// that build fails, the box keeps the container it had, which still has the card.
+func TestABoxThatStillHasTheNvidiaCardStartsAfterTheCardWasSwitchedOffInItsSettings(t *testing.T) {
+	test, questionsToToolkit := newNvidiaTestApp(t, false)
+	test.mustRun(t, "create", "webshop", "--yes")
+	savedBox, err := test.Store.LoadBox("webshop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	savedBox.GPU = false
+	if err := test.Store.SaveBox(savedBox); err != nil {
+		t.Fatal(err)
+	}
+	test.podman.Respond([]string{"ps"}, stoppedBoxWithNvidiaCard, nil)
+	questionsBefore := *questionsToToolkit
+
+	test.mustRun(t, "start", "webshop")
+
+	assertContains(t, test.lastCall(t, "start").String(), "aibox-webshop")
+	// The container needs a description that fits the driver installed now.
+	if *questionsToToolkit != questionsBefore+1 {
+		t.Errorf("the toolkit was asked %d times for the start, want once", *questionsToToolkit-questionsBefore)
+	}
+}
