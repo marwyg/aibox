@@ -2,15 +2,14 @@
 # that need the network: that go.mod is tidy, and that no library aibox uses has
 # a known vulnerability.
 #
-# A second job, host-test, creates a real box with real podman and checks it from
-# the inside with scripts/host-test.sh. A runner has no desktop session, no
-# graphics card and no SELinux, so the script skips those parts by itself; what
-# it checks here is building, the shared folder, the isolation, the forwarded
-# ports, systemd in the box, rebuild and delete.
-#
-# A third job, packages, builds the RPM and the .deb as a release would, and
-# installs them on Fedora and Ubuntu. They can be downloaded from the page of the
-# run, to try them before there is a release.
+# A second job, host-test, builds the RPM and the .deb as a release would. It
+# installs the .deb, creates a real box with it and real podman, and checks the
+# box from the inside with scripts/host-test.sh. A runner has no desktop session,
+# no graphics card and no SELinux, so the script skips those parts by itself;
+# what it checks here is building, the shared folder, the isolation, the forwarded
+# ports, systemd in the box, rebuild and delete. The RPM is installed on Fedora in
+# a container, where no box can be created. Both packages can be downloaded from
+# the page of the run, to try them before there is a release.
 name: check
 
 on:
@@ -51,9 +50,32 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version comes from the last tag, which a checkout without history lacks.
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+
+      - name: Build the packages, publish nothing
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6
+          args: release --snapshot --clean
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            dist/*.rpm
+            dist/*.deb
+            dist/*.tar.gz
+
+      - name: Install the .deb on Ubuntu
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ./dist/*.deb
+          scripts/package-test.sh
 
       # A job is not a login session: there is no systemd instance of the user
       # and no runtime directory. Rootless podman needs both to run a box that
@@ -74,11 +96,10 @@ jobs:
         run: |
           podman --version
           podman info --format 'cgroups: {{.Host.CgroupManager}} v{{.Host.CgroupsVersion}}, network: {{.Host.RootlessNetworkCmd}}'
-          make build
-          bin/aibox doctor || true
+          aibox doctor || true
 
       - name: A real box, checked from the inside
-        run: scripts/host-test.sh
+        run: AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
 
       # The activity log holds every podman command aibox ran and what podman
       # answered, which is what a failure needs to be understood.
@@ -86,41 +107,10 @@ jobs:
         if: always()
         run: cat ~/.local/share/aibox/aibox.log || true
 
-  packages:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The version comes from the last tag, which a checkout without history lacks.
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - name: Build the packages, publish nothing
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: v2.20.6
-          args: release --snapshot --clean
-
-      - name: Install the .deb on Ubuntu
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ./dist/*.deb
-          scripts/package-test.sh
-
       # aibox refuses to run as root, which is the only user of a new container.
       # The program runuser, which changes to another user, is in util-linux.
       - name: Install the RPM on Fedora
+        if: always()
         run: |
           podman run --rm --volume "$PWD:/aibox:ro" registry.fedoraproject.org/fedora:latest \
             bash -c 'dnf install --assumeyes util-linux /aibox/dist/*.rpm && useradd tester && runuser --login tester --command /aibox/scripts/package-test.sh'
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: packages
-          path: |
-            dist/*.rpm
-            dist/*.deb
-            dist/*.tar.gz

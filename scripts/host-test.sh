@@ -13,7 +13,12 @@
 #
 # Usage:   scripts/host-test.sh
 #          AIBOX_TEST_DISPLAY=wayland+x11 scripts/host-test.sh
+#          AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
 # Needs:   podman, go, curl. Run it as your normal user inside your desktop session.
+#
+# AIBOX_TEST_PROGRAM is the aibox to test, for example the one that a package
+# installed; go is not needed then. Without it the script builds aibox from this
+# folder and tests that.
 #
 # AIBOX_TEST_DISPLAY sets the display setting of the test box: off, wayland,
 # wayland+x11 or x11. Without it the box gets "wayland" on a Wayland desktop, "x11"
@@ -28,7 +33,7 @@ cd "$(dirname "$0")/.."
 
 box_name="selftest-$$"
 container="aibox-${box_name}"
-aibox="./bin/aibox"
+aibox="${AIBOX_TEST_PROGRAM:-./bin/aibox}"
 passed=0
 failed=0
 skipped=0
@@ -66,8 +71,14 @@ echo "session: XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-} XDG_SESSION_TYPE=${X
 echo "selinux: $(getenforce 2>/dev/null || echo "not installed")"
 echo
 
-echo "== Building aibox"
-go build -o "$aibox" ./cmd/aibox || { echo "The build failed."; exit 1; }
+if [ -z "${AIBOX_TEST_PROGRAM:-}" ]; then
+	echo "== Building aibox"
+	go build -o "$aibox" ./cmd/aibox || { echo "The build failed."; exit 1; }
+else
+	echo "== Testing the installed aibox"
+fi
+version="$("$aibox" --version)" || { echo "${aibox} does not run."; exit 1; }
+echo "program: ${aibox} (${version})"
 
 echo
 echo "== aibox doctor"
