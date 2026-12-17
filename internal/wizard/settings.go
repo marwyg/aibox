@@ -263,7 +263,7 @@ func systemSettings() []setting {
 			description: "The version of the distribution: \"latest\", or the number of a release. " +
 				"\"latest\" stands for the newest release available when the box is built, which can be " +
 				"newer than the release on your host computer. For Ubuntu it is the newest release " +
-				"with long-term support.",
+				"with long-term support, for Debian the stable one.",
 			menuValue:    func(draft box.Box, _ host.Host) string { return draft.Release },
 			editableText: func(draft box.Box) string { return draft.Release },
 			storeText: func(draft *box.Box, text string) error {

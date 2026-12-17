@@ -599,6 +599,7 @@ func TestValidateRefusesUserNamesThatAreGroupsOfTheSystem(t *testing.T) {
 	for distribution, users := range map[string][]string{
 		"fedora": {"wheel", "users", "tty", "audio", "video"},
 		"ubuntu": {"sudo", "users", "tty", "backup", "www-data"},
+		"debian": {"sudo", "users", "tty", "backup", "www-data"},
 	} {
 		for _, user := range users {
 			if err := validateUser(user, distribution); err == nil {

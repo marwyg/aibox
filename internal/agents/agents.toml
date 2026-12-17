@@ -24,7 +24,7 @@ website = "https://antigravity.google"
 install = "curl -fsSL https://antigravity.google/cli/install.sh | bash"
 check = "agy --version"
 path = [".local/bin"]
-packages = { fedora = ["curl"], ubuntu = ["curl", "ca-certificates"] }
+packages = { fedora = ["curl"], ubuntu = ["curl", "ca-certificates"], debian = ["curl", "ca-certificates"] }
 
 [claude-code]
 title = "Claude Code"
@@ -33,7 +33,7 @@ website = "https://code.claude.com"
 install = "curl -fsSL https://claude.ai/install.sh | bash"
 check = "claude --version"
 path = [".local/bin"]
-packages = { fedora = ["curl"], ubuntu = ["curl", "ca-certificates"] }
+packages = { fedora = ["curl"], ubuntu = ["curl", "ca-certificates"], debian = ["curl", "ca-certificates"] }
 
 [opencode]
 title = "OpenCode"
@@ -44,4 +44,4 @@ website = "https://opencode.ai"
 install = "curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path"
 check = "opencode --version"
 path = [".opencode/bin"]
-packages = { fedora = ["curl", "tar"], ubuntu = ["curl", "ca-certificates", "tar"] }
+packages = { fedora = ["curl", "tar"], ubuntu = ["curl", "ca-certificates", "tar"], debian = ["curl", "ca-certificates", "tar"] }

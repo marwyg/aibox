@@ -80,7 +80,7 @@ type Features struct {
 
 // All returns every supported distribution. The first one is the default.
 func All() []Distro {
-	return []Distro{Fedora{}, Ubuntu{}}
+	return []Distro{Fedora{}, Ubuntu{}, Debian{}}
 }
 
 // Find returns the distribution with the given name.

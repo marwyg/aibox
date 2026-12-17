@@ -3,7 +3,7 @@ package containerfile
 // shellProfileScript is the content of distro.ShellProfileFile, which every shell in
 // the box reads when it starts: login shells through /etc/profile, and other
 // interactive bash shells (the ones "podman exec" starts) through /etc/bashrc on
-// Fedora and through the lines that distro.Ubuntu adds. It is the same for every box:
+// Fedora and through the lines that distro adds on Ubuntu and Debian. It is the same for every box:
 // the prompt asks bash for the user and the box name (\u and \h), and the user
 // id is asked from the system, because root reads this script too.
 //
@@ -11,7 +11,7 @@ package containerfile
 // a built-in default prompt, and /etc/bashrc replaces the prompt only while it
 // still has that default. A login shell reads this script before /etc/bashrc,
 // which then leaves our prompt alone. Other interactive shells read /etc/bashrc
-// first, which sets Fedora's prompt and reads this script afterwards. On Ubuntu the
+// first, which sets Fedora's prompt and reads this script afterwards. On Ubuntu and Debian the
 // .bashrc of the user sets a prompt without asking; this script is read at its end.
 //
 // The script is copied into the image with a quoted heredoc (see shellProfile),

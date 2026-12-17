@@ -29,9 +29,11 @@ only:
   the Intel card of an Arrow Lake processor (driver "i915"). Vulkan was used in a box there,
   also for a window.
 
-The boxes there were based on Fedora. A box with Ubuntu 26.04 passed the same test on the last of
-these computers, with windows through Wayland and access to the Intel card. An Ubuntu box was not
-tried with X11 programs, with AMD or NVIDIA cards, or with an older release of Ubuntu.
+Most of the boxes there were based on Fedora. Boxes with Ubuntu 26.04 and Debian 13 passed
+`scripts/host-test.sh` on the computers with GNOME, with KDE Plasma and with the Intel card; windows
+through X11 were tried with Ubuntu on GNOME and with both on KDE Plasma. A box with Debian 12 was
+tried by hand. Ubuntu and Debian boxes were not tried with AMD or NVIDIA cards, and no older release
+of Ubuntu was tried.
 
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
@@ -43,7 +45,7 @@ settings menu, in `aibox doctor` or in [docs/SECURITY.md](SECURITY.md), it marks
 statement with the word **untested**. If you have such a computer, run
 `scripts/host-test.sh` and report what it says; that is how a mark goes away.
 
-Linux only. A box can be based on Fedora or on Ubuntu; the host can be any Linux
+Linux only. A box can be based on Fedora, Ubuntu or Debian; the host can be any Linux
 with podman 5 or newer (aibox is tested with podman 5.7, 5.8 and 6.2). `aibox doctor` tells you when your
 podman is too old.
 
@@ -221,23 +223,24 @@ the others too; copying the list from your `defaults.toml` is the easiest way. T
 of an existing box (see below) shows the format; give the new box a name on the command line
 when you use one.
 
-## Fedora or Ubuntu in the box
+## Fedora, Ubuntu or Debian in the box
 
 Choose the distribution under "System" in the menu. It does not have to be the one of your host
-computer. Both boxes come with about the same programs; these are the differences:
+computer. All boxes come with about the same programs; these are the differences:
 
 - `latest` is the newest release of Fedora. For Ubuntu it is the newest release with long-term
-  support, at the moment 26.04. You can enter another number, such as `24.04`.
-- An Ubuntu box has no list of available packages when it is new. Run `sudo apt update` once
+  support, at the moment 26.04, and for Debian the stable release, at the moment 13. You can enter
+  another number, such as `24.04`.
+- An Ubuntu or Debian box has no list of available packages when it is new. Run `sudo apt update` once
   before your first `sudo apt install`.
-- Ubuntu calls the program `fd` `fdfind`.
-- `add-apt-repository`, which adds a PPA, is not installed. Its package
+- Ubuntu and Debian call the program `fd` `fdfind`.
+- On Ubuntu, `add-apt-repository`, which adds a PPA, is not installed. Its package
   `software-properties-common` brings a service that cannot run in a box, and every `apt`
   command then waits for it and ends with "Error: Timeout was reached". The packages are
   installed all the same. If you need it, `sudo rm /etc/apt/apt.conf.d/20packagekit` after
   installing it stops the waiting.
 - If you add an agent of your own in `agents.toml`, name its packages for each distribution you
-  use: `packages = { fedora = ["pipx"], ubuntu = ["pipx"] }`.
+  use: `packages = { fedora = ["pipx"], ubuntu = ["pipx"], debian = ["pipx"] }`.
 
 You can change the distribution of an existing box with `aibox edit`. The home directory is kept,
 but programs in it that were built for the old distribution may no longer run. A new box is the
@@ -412,11 +415,11 @@ existing box gets that change the next time you run `aibox rebuild` for it.
    chose another place. Files that were created as root inside a box cannot be deleted by your
    user directly; `podman unshare rm -rf <folder>` removes them.
 
-4. Give back the disk space that podman still holds. aibox does not remove the images of Fedora
-   and Ubuntu that boxes are built from, because other containers of yours may use them:
+4. Give back the disk space that podman still holds. aibox does not remove the images of Fedora,
+   Ubuntu and Debian that boxes are built from, because other containers of yours may use them:
 
    ```
-   podman rmi registry.fedoraproject.org/fedora:latest docker.io/library/ubuntu:latest
+   podman rmi registry.fedoraproject.org/fedora:latest docker.io/library/ubuntu:latest docker.io/library/debian:latest
    podman image prune
    ```
 
@@ -476,7 +479,7 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
   cannot be set up inside a container.
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU limits,
-  distributions other than Fedora and Ubuntu.
+  distributions other than Fedora, Ubuntu and Debian.
 - aibox has been tested with real containers on four computers only, one with GNOME, one
   with KDE Plasma and two with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
   please run it and report what fails.

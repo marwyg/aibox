@@ -14,6 +14,7 @@ func TestFind(t *testing.T) {
 	}{
 		{"finds fedora", "fedora", true},
 		{"finds ubuntu", "ubuntu", true},
+		{"finds debian", "debian", true},
 		{"does not find an unsupported distribution", "templeos", false},
 		{"does not find the empty name", "", false},
 		{"is case-sensitive, like the names in box.toml", "Fedora", false},

@@ -96,16 +96,20 @@ RUN export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -
         zstd \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# The Ubuntu image forbids services to start when their package is installed.
-# Removing that rule lets a service that you install in the box later, such as a
-# database, start by itself as on a normal Ubuntu. The packages above were installed
+# The image forbids services to start when their package is installed. Removing
+# that rule lets a service that you install in the box later, such as a database,
+# start by itself as on a normal installation. The packages above were installed
 # with the rule in place, so that building the box starts nothing.
 RUN rm -f /usr/sbin/policy-rc.d
 
-# Only login shells of Ubuntu read the folder /etc/profile.d, and the .bashrc that
-# every new user gets sets a prompt of its own afterwards. With this line at their
-# end, all shells read the script of aibox that is written further below.
+# Only login shells read the folder /etc/profile.d, and the .bashrc that every
+# new user gets sets a prompt of its own afterwards. With this line at their end,
+# all shells read the script of aibox that is written further below.
 RUN for file in /etc/bash.bashrc /etc/skel/.bashrc /root/.bashrc; do echo 'if [ -r /etc/profile.d/aibox.sh ]; then . /etc/profile.d/aibox.sh; fi' >> "$file"; done
+
+# The image sets no language, and programs then show only English letters
+# correctly. C.UTF-8 is English with the letters of all languages.
+RUN echo 'export LANG="${LANG:-C.UTF-8}"' > /etc/profile.d/language.sh
 
 # Ubuntu installs games and some other programs, such as cowsay, in folders of
 # their own. A login puts these on PATH, but entering a box with podman is not a

@@ -342,7 +342,7 @@ func TestSharedFolderValue(t *testing.T) {
 func TestChoosingAnotherDistributionStartsFromItsDefaults(t *testing.T) {
 	session := start(t, createOptions())
 	session.open("Distribution")
-	session.expectText("> fedora (current) ubuntu")
+	session.expectText("> fedora (current) ubuntu debian")
 	session.press("down", "enter")
 
 	draft := session.model.draft

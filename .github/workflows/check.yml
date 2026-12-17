@@ -107,6 +107,10 @@ jobs:
         if: always()
         run: AIBOX_TEST_DISTRIBUTION=ubuntu AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
 
+      - name: The same with a Debian box
+        if: always()
+        run: AIBOX_TEST_DISTRIBUTION=debian AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
+
       # The activity log holds every podman command aibox ran and what podman
       # answered, which is what a failure needs to be understood.
       - name: Show the activity log

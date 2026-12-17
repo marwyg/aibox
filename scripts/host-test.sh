@@ -20,7 +20,8 @@
 # installed; go is not needed then. Without it the script builds aibox from this
 # folder and tests that.
 #
-# AIBOX_TEST_DISTRIBUTION is the distribution of the test box, fedora or ubuntu.
+# AIBOX_TEST_DISTRIBUTION is the distribution of the test box: fedora,
+# ubuntu or debian.
 # Without it the box gets the one of your defaults.
 #
 # AIBOX_TEST_DISPLAY sets the display setting of the test box: off, wayland,
@@ -165,10 +166,11 @@ check "the prompt shows (aibox)" sh -c "podman exec --user '$USER' '$container' 
 check "the prompt shows (aibox) in a shell that is no login shell too" sh -c "podman exec --user '$USER' '$container' bash -ic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
 check "manual pages are installed" in_box 'man -w ls'
 
-if [ "$(setting distribution)" = "ubuntu" ]; then
-	# Installing a package says a lot about an Ubuntu box: whether it reaches the
+check "programs in the box show the letters of all languages" test "$(in_box 'locale charmap')" = "UTF-8"
+if [ "$(setting distribution)" != "fedora" ]; then
+	# Installing a package says a lot about an Ubuntu or Debian box: whether it reaches the
 	# package sources, whether apt waits for a service that does not run (it then
-	# prints an error but succeeds), and whether cowsay, which Ubuntu installs in
+	# prints an error but succeeds), and whether cowsay, which both install in
 	# /usr/games, is found.
 	apt_output="$(in_box 'sudo apt-get update && sudo apt-get install -y cowsay && cowsay moo' 2>&1)"
 	if [ $? -eq 0 ] && ! echo "$apt_output" | grep -q '^E\(rror\)\?:'; then
@@ -224,6 +226,23 @@ else
 fi
 echo "info  SELinux label of the box: $(podman exec "$container" cat /proc/1/attr/current 2>&1 | tr -d '\0')"
 echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts host.containers.internal' 2>&1 || echo 'not known')"
+
+echo
+echo "== systemd"
+if [ "$systemd" = "true" ]; then
+	# This comes before the limits: the check there ends a program because it uses
+	# too much memory, and systemd 259 can count that as a failure.
+	state="$(in_box 'systemctl is-system-running --wait' 2>&1)"
+	if [ "$state" = "running" ]; then
+		pass "systemd has booted, and no service has failed"
+	else
+		# "degraded" means that at least one service has failed.
+		fail "systemd has booted, and no service has failed" "${state}: $(in_box 'systemctl --failed --no-pager --no-legend' 2>&1)"
+	fi
+	check "the user service manager is running" in_box 'systemctl --user is-system-running --wait || systemctl --user status >/dev/null'
+else
+	skip "systemd (switched off for this box)"
+fi
 
 echo
 echo "== Limits"
@@ -294,21 +313,6 @@ if [ "${port_count:-0}" -gt 0 ]; then
 	check "the ports are bound to 127.0.0.1 only" sh -c "podman port '$container' | grep -q '127.0.0.1:${first_port}' && ! podman port '$container' | grep -v -- '-> 127.0.0.1:'"
 else
 	skip "forwarded ports (the box has none)"
-fi
-
-echo
-echo "== systemd"
-if [ "$systemd" = "true" ]; then
-	state="$(in_box 'systemctl is-system-running --wait' 2>&1)"
-	if [ "$state" = "running" ]; then
-		pass "systemd has booted, and no service has failed"
-	else
-		# "degraded" means that at least one service has failed.
-		fail "systemd has booted, and no service has failed" "${state}: $(in_box 'systemctl --failed --no-pager --no-legend' 2>&1)"
-	fi
-	check "the user service manager is running" in_box 'systemctl --user is-system-running --wait || systemctl --user status >/dev/null'
-else
-	skip "systemd (switched off for this box)"
 fi
 
 echo
