@@ -28,7 +28,7 @@ body:
     id: version
     attributes:
       label: Output of `aibox --version`
-      placeholder: aibox version 0.1.0-alpha
+      placeholder: aibox version 0.1.0
     validations:
       required: true
   - type: textarea

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,8 +15,21 @@ import (
 	"github.com/marwyg/aibox/internal/podman"
 )
 
-// Version is the version of aibox, shown by `aibox --version`.
-const Version = "0.1.0-alpha"
+// Version is the version of aibox, shown by `aibox --version`. It comes from the
+// git tag of the release, which Go writes into the program when it builds it, so
+// there is no number here to forget. A program built between two releases gets a
+// longer version, which ends in the time and the commit it was built from.
+var Version = versionOfBuild(debug.ReadBuildInfo())
+
+// versionOfBuild returns the version that Go wrote into the program, without the
+// "v" of the git tag, or "development" when Go knew none, for example because the
+// source code was downloaded without its git history.
+func versionOfBuild(build *debug.BuildInfo, isKnown bool) string {
+	if !isKnown || build.Main.Version == "" || build.Main.Version == "(devel)" {
+		return "development"
+	}
+	return strings.TrimPrefix(build.Main.Version, "v")
+}
 
 // NewRootCommand returns the `aibox` command with all its subcommands.
 func NewRootCommand(app *App) *cobra.Command {
