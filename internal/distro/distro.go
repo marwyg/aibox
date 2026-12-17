@@ -26,9 +26,18 @@ type Distro interface {
 	// removed in the wizard.
 	RequiredPackages(features Features) []string
 
+	// SystemAccountNames lists users and groups that exist in a freshly installed
+	// system. Creating the box user, or its group of the same name, under one of
+	// these names would fail while the box image is built.
+	SystemAccountNames() []string
+
 	// SetupSteps returns the shell commands that prepare the image before packages
 	// are installed, for example enabling the installation of manual pages.
 	SetupSteps() []SetupStep
+
+	// FinishingSteps returns the shell commands that are run after the packages are
+	// installed and before the box user is created.
+	FinishingSteps() []SetupStep
 
 	// InstallCommand returns the beginning of the shell command that installs
 	// packages, for example "dnf install -y". The package names are written
@@ -46,7 +55,7 @@ type Distro interface {
 	MissingPackage(outputLine string) (packageName string, isMissing bool)
 }
 
-// SetupStep is one shell command that prepares the image, together with the reason
+// SetupStep is one shell command that changes the image, together with the reason
 // for it. The reason is written as a comment above the command in the
 // Containerfile, so that users can see why their box is built this way.
 type SetupStep struct {
@@ -57,6 +66,11 @@ type SetupStep struct {
 	Command string
 }
 
+// ShellProfileFile is where package containerfile puts the script that every shell
+// of a box reads. A distribution whose shells do not read this folder by themselves
+// points them to it in its SetupSteps.
+const ShellProfileFile = "/etc/profile.d/aibox.sh"
+
 // Features lists the box features that need extra packages.
 type Features struct {
 	Systemd bool // the box boots systemd
@@ -66,7 +80,7 @@ type Features struct {
 
 // All returns every supported distribution. The first one is the default.
 func All() []Distro {
-	return []Distro{Fedora{}}
+	return []Distro{Fedora{}, Ubuntu{}}
 }
 
 // Find returns the distribution with the given name.

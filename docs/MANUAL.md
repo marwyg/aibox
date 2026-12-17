@@ -39,7 +39,7 @@ settings menu, in `aibox doctor` or in [docs/SECURITY.md](SECURITY.md), it marks
 statement with the word **untested**. If you have such a computer, run
 `scripts/host-test.sh` and report what it says; that is how a mark goes away.
 
-Linux only. Fedora is the first supported distribution inside a box; the host can be any Linux
+Linux only. A box can be based on Fedora or on Ubuntu; the host can be any Linux
 with podman 5 or newer (aibox is tested with podman 5.7, 5.8 and 6.2). `aibox doctor` tells you when your
 podman is too old.
 
@@ -211,10 +211,28 @@ none on the command line. A file with a setting that aibox does not know, such a
 one, is refused, so that a typo never gives you a more open box than you asked for. The shared
 folder on your host computer and the ports are never taken from the file: every box gets its own.
 
-`packages` replaces the whole list of your defaults, so a file that adds one package must list
+A file that changes only the `distribution` gets the usual release and packages of that
+distribution. `packages` replaces the whole list of your defaults, so a file that adds one package must list
 the others too; copying the list from your `defaults.toml` is the easiest way. The `box.toml`
 of an existing box (see below) shows the format; give the new box a name on the command line
 when you use one.
+
+## Fedora or Ubuntu in the box
+
+Choose the distribution under "System" in the menu. It does not have to be the one of your host
+computer. Both boxes come with about the same programs; these are the differences:
+
+- `latest` is the newest release of Fedora. For Ubuntu it is the newest release with long-term
+  support, at the moment 26.04. You can enter another number, such as `24.04`.
+- An Ubuntu box has no list of available packages when it is new. Run `sudo apt update` once
+  before your first `sudo apt install`.
+- Ubuntu calls the program `fd` `fdfind`.
+- If you add an agent of your own in `agents.toml`, name its packages for each distribution you
+  use: `packages = { fedora = ["pipx"], ubuntu = ["pipx"] }`.
+
+You can change the distribution of an existing box with `aibox edit`. The home directory is kept,
+but programs in it that were built for the old distribution may no longer run. A new box is the
+safer way.
 
 ## What survives what
 
@@ -225,7 +243,7 @@ when you use one.
 | `aibox delete` | kept | **lost** | **lost** | **lost** |
 
 "Everything else" is all that lies outside the home directory and the shared folder: packages
-installed by hand with `sudo dnf install`, changed files in `/etc`, services you enabled, and
+installed by hand with `sudo dnf install` or `sudo apt install`, changed files in `/etc`, services you enabled, and
 the data of services, for example of a database in `/var/lib`. `aibox edit` and `aibox rebuild`
 replace the box with a newly built one, and only the home directory and the shared folder are
 carried over. Both also stop a running box, which ends every program in it.
@@ -385,15 +403,15 @@ existing box gets that change the next time you run `aibox rebuild` for it.
    chose another place. Files that were created as root inside a box cannot be deleted by your
    user directly; `podman unshare rm -rf <folder>` removes them.
 
-4. Give back the disk space that podman still holds. aibox does not remove the Fedora image that
-   every box is built from, because other containers of yours may use it:
+4. Give back the disk space that podman still holds. aibox does not remove the images of Fedora
+   and Ubuntu that boxes are built from, because other containers of yours may use them:
 
    ```
-   podman rmi registry.fedoraproject.org/fedora:latest
+   podman rmi registry.fedoraproject.org/fedora:latest docker.io/library/ubuntu:latest
    podman image prune
    ```
 
-   If you chose another Fedora release for a box, the image ends with that release in place
+   If you chose another release for a box, the image ends with that release in place
    of `latest`; `podman images` lists what is there.
 
    If podman answers that an image is still in use, a build that was stopped with ctrl+c has
@@ -449,7 +467,7 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
   cannot be set up inside a container.
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU limits,
-  distributions other than Fedora.
+  distributions other than Fedora and Ubuntu.
 - aibox has been tested with real containers on four computers only, one with GNOME, one
   with KDE Plasma and two with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
   please run it and report what fails.

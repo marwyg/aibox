@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/marwyg/aibox/internal/distro"
 	"github.com/marwyg/aibox/internal/host"
 )
 
@@ -595,9 +596,40 @@ func TestPortRange(t *testing.T) {
 }
 
 func TestValidateRefusesUserNamesThatAreGroupsOfTheSystem(t *testing.T) {
-	for _, user := range []string{"wheel", "users", "tty", "audio", "video"} {
-		if err := validateUser(user); err == nil {
-			t.Errorf("%q should be refused: a group of that name exists in the box", user)
+	for distribution, users := range map[string][]string{
+		"fedora": {"wheel", "users", "tty", "audio", "video"},
+		"ubuntu": {"sudo", "users", "tty", "backup", "www-data"},
+	} {
+		for _, user := range users {
+			if err := validateUser(user, distribution); err == nil {
+				t.Errorf("%s: %q should be refused: a group of that name exists in the box", distribution, user)
+			}
 		}
+	}
+	// A name is only taken where it exists. Boxes that use it must stay valid.
+	if err := validateUser("backup", "fedora"); err != nil {
+		t.Errorf("fedora has no account named backup, but: %v", err)
+	}
+	// The Ubuntu image has this user, but aibox removes it.
+	if err := validateUser("ubuntu", "ubuntu"); err != nil {
+		t.Errorf("a box user named ubuntu should be accepted, got: %v", err)
+	}
+}
+
+func TestChangingTheDistributionStartsFromItsDefaults(t *testing.T) {
+	ubuntu := distro.Ubuntu{}
+	draft := Box{Distribution: "fedora", Release: "43", Packages: []string{"git"}, GPU: true}
+
+	draft.ChangeDistribution(ubuntu)
+	want := Box{Distribution: "ubuntu", Release: ubuntu.DefaultRelease(), Packages: ubuntu.DefaultPackages(), GPU: true}
+	if !reflect.DeepEqual(draft, want) {
+		t.Errorf("\n got %+v\nwant %+v", draft, want)
+	}
+
+	// Choosing it again must not throw the user's own list away.
+	draft.Release, draft.Packages = "24.04", []string{"git"}
+	draft.ChangeDistribution(ubuntu)
+	if draft.Release != "24.04" || len(draft.Packages) != 1 {
+		t.Errorf("choosing the same distribution again changed the draft: %+v", draft)
 	}
 }

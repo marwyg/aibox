@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/marwyg/aibox/internal/distro"
 )
 
 func TestBuiltinAgentsAreComplete(t *testing.T) {
@@ -17,8 +19,13 @@ func TestBuiltinAgentsAreComplete(t *testing.T) {
 		if agent.problem() != "" || agent.Description == "" || agent.Website == "" {
 			t.Errorf("agent %q is incomplete: %+v", agent.ID, agent)
 		}
-		if len(agent.Packages["fedora"]) == 0 || len(agent.Path) == 0 {
-			t.Errorf("agent %q should name the packages its installer needs and where its commands are", agent.ID)
+		if len(agent.Path) == 0 {
+			t.Errorf("agent %q should say where its commands are", agent.ID)
+		}
+		for _, distribution := range distro.All() {
+			if len(agent.Packages[distribution.Name()]) == 0 {
+				t.Errorf("agent %q should name the packages its installer needs on %s", agent.ID, distribution.Name())
+			}
 		}
 	}
 	// Sorted by title: Antigravity CLI, Claude Code, OpenCode.

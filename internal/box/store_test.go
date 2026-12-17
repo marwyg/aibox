@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/marwyg/aibox/internal/distro"
 )
 
 func temporaryStore(t *testing.T) Store {
@@ -276,6 +278,36 @@ func TestReadSettingsFileThatWasWrittenByHand(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got, test.want) {
 				t.Errorf("\n got %+v\nwant %+v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestReadSettingsFileWithAnotherDistribution(t *testing.T) {
+	ubuntu := distro.Ubuntu{}
+	fedoraDefaults := Box{Distribution: "fedora", Release: "43", Packages: []string{"vim-enhanced"}, PortCount: 3}
+	for _, test := range []struct {
+		name, content, wantRelease string
+		wantPackages               []string
+	}{
+		{"takes the release and the packages of that distribution", "distribution = \"ubuntu\"\n",
+			ubuntu.DefaultRelease(), ubuntu.DefaultPackages()},
+		{"keeps what the file says", "distribution = \"ubuntu\"\nrelease = \"24.04\"\npackages = [\"vim\"]\n",
+			"24.04", []string{"vim"}},
+		{"changes nothing for the same distribution", "distribution = \"fedora\"\n", "43", []string{"vim-enhanced"}},
+		{"changes nothing when the file names none", "systemd = false\n", "43", []string{"vim-enhanced"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "box.toml")
+			if err := os.WriteFile(path, []byte(test.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got, err := ReadSettingsFile(path, fedoraDefaults)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Release != test.wantRelease || !reflect.DeepEqual(got.Packages, test.wantPackages) || got.PortCount != 3 {
+				t.Errorf("got release %q, packages %v and %d ports", got.Release, got.Packages, got.PortCount)
 			}
 		})
 	}

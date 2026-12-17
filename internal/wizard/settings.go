@@ -262,7 +262,8 @@ func systemSettings() []setting {
 			title: "Release",
 			description: "The version of the distribution: \"latest\", or the number of a release. " +
 				"\"latest\" stands for the newest release available when the box is built, which can be " +
-				"newer than the release on your host computer.",
+				"newer than the release on your host computer. For Ubuntu it is the newest release " +
+				"with long-term support.",
 			menuValue:    func(draft box.Box, _ host.Host) string { return draft.Release },
 			editableText: func(draft box.Box) string { return draft.Release },
 			storeText: func(draft *box.Box, text string) error {
@@ -468,23 +469,10 @@ func distributionChoices(draft box.Box, _ host.Host) []choice {
 			description: fmt.Sprintf("The default release is %q and the package list starts with %s.",
 				distribution.DefaultRelease(), counted(len(distribution.DefaultPackages()), "package")),
 			current: distribution.Name() == draft.Distribution,
-			choose:  func(draft *box.Box) { chooseDistribution(draft, distribution) },
+			choose:  func(draft *box.Box) { draft.ChangeDistribution(distribution) },
 		})
 	}
 	return keepUnknownValue(choices, draft.Distribution)
-}
-
-// chooseDistribution switches the draft to another distribution. Releases and
-// package names differ between distributions, so the draft starts again from the
-// defaults of the new one. Choosing the distribution the draft already has
-// changes nothing, so that the user's package list is not lost by accident.
-func chooseDistribution(draft *box.Box, distribution distro.Distro) {
-	if draft.Distribution == distribution.Name() {
-		return
-	}
-	draft.Distribution = distribution.Name()
-	draft.Release = distribution.DefaultRelease()
-	draft.Packages = distribution.DefaultPackages()
 }
 
 // defaultPackagesText returns the default package list of the draft's

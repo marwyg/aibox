@@ -339,20 +339,14 @@ func TestSharedFolderValue(t *testing.T) {
 	}
 }
 
-// otherDistribution is a second distribution for tests; aibox itself may know
-// only one.
-type otherDistribution struct{ distro.Fedora }
-
-func (otherDistribution) Name() string              { return "other" }
-func (otherDistribution) DefaultRelease() string    { return "stable" }
-func (otherDistribution) DefaultPackages() []string { return []string{"apt-utils"} }
-
 func TestChoosingAnotherDistributionStartsFromItsDefaults(t *testing.T) {
-	draft := box.Box{Distribution: "fedora", Release: "43", Packages: []string{"git"}}
+	session := start(t, createOptions())
+	session.open("Distribution")
+	session.expectText("> fedora (current) ubuntu")
+	session.press("down", "enter")
 
-	chooseDistribution(&draft, otherDistribution{})
-
-	if draft.Distribution != "other" || draft.Release != "stable" || !slices.Equal(draft.Packages, []string{"apt-utils"}) {
+	draft := session.model.draft
+	if draft.Distribution != "ubuntu" || !slices.Equal(draft.Packages, distro.Ubuntu{}.DefaultPackages()) {
 		t.Errorf("the draft was not switched to the other distribution: %+v", draft)
 	}
 }

@@ -13,6 +13,7 @@ func TestFind(t *testing.T) {
 		wantKnown bool
 	}{
 		{"finds fedora", "fedora", true},
+		{"finds ubuntu", "ubuntu", true},
 		{"does not find an unsupported distribution", "templeos", false},
 		{"does not find the empty name", "", false},
 		{"is case-sensitive, like the names in box.toml", "Fedora", false},
@@ -159,7 +160,7 @@ func TestDefaultPackagesReturnsAFreshList(t *testing.T) {
 // because the Containerfile ends an instruction at the end of the line.
 func TestSetupStepsAreComplete(t *testing.T) {
 	for _, distribution := range All() {
-		for _, setupStep := range distribution.SetupSteps() {
+		for _, setupStep := range append(distribution.SetupSteps(), distribution.FinishingSteps()...) {
 			if strings.TrimSpace(setupStep.Reason) == "" {
 				t.Errorf("%s: the setup step %q has no reason", distribution.Name(), setupStep.Command)
 			}

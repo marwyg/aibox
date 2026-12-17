@@ -6,12 +6,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/marwyg/aibox/internal/distro"
 	"github.com/marwyg/aibox/internal/host"
 )
 
@@ -191,8 +193,16 @@ func (store Store) LoadBox(name string) (Box, error) {
 // box.toml copied from another computer. Settings that the file does not mention
 // keep their value from startingValues, which is a draft. The result is a draft
 // as well (see the package comment): nothing in it has been resolved or checked.
+//
+// A file that names another distribution than startingValues, but no release or no
+// packages, gets the defaults of that distribution for them. The ones in
+// startingValues belong to the other distribution and do not exist in this one.
 func ReadSettingsFile(path string, startingValues Box) (Box, error) {
 	draft := startingValues
+	// The decoder writes a list into the memory of the list that is there, which
+	// would change startingValues as well.
+	draft.Packages = slices.Clone(startingValues.Packages)
+	draft.Agents = slices.Clone(startingValues.Agents)
 	metadata, err := toml.DecodeFile(path, &draft)
 	if err != nil {
 		return Box{}, fmt.Errorf("reading box settings from %q: %w", path, err)
@@ -203,6 +213,17 @@ func ReadSettingsFile(path string, startingValues Box) (Box, error) {
 	if unknown := quotedKeys(metadata.Undecoded()); unknown != "" {
 		return Box{}, fmt.Errorf("the settings file %q contains %s, which aibox does not know; "+
 			"check the spelling (docs/MANUAL.md lists every setting)", path, unknown)
+	}
+	distribution, known := distro.Find(draft.Distribution)
+	if known && startingValues.Distribution != "" {
+		changedDraft := startingValues
+		changedDraft.ChangeDistribution(distribution)
+		if !metadata.IsDefined("release") {
+			draft.Release = changedDraft.Release
+		}
+		if !metadata.IsDefined("packages") {
+			draft.Packages = changedDraft.Packages
+		}
 	}
 	return draft, nil
 }

@@ -252,6 +252,19 @@ func RecommendedMemoryLimitGB(hostFacts host.Host) int {
 	return max(1, hostFacts.MemoryGB/2)
 }
 
+// ChangeDistribution switches the draft to another distribution. Releases and
+// package names differ between distributions, so the draft starts again from the
+// defaults of the new one. Choosing the distribution the draft already has changes
+// nothing, so that the user's package list is not lost by accident.
+func (draft *Box) ChangeDistribution(distribution distro.Distro) {
+	if draft.Distribution == distribution.Name() {
+		return
+	}
+	draft.Distribution = distribution.Name()
+	draft.Release = distribution.DefaultRelease()
+	draft.Packages = distribution.DefaultPackages()
+}
+
 // Resolve turns a draft into a real box by filling in everything that depends on
 // the box name and the host: the user name and the full path of the shared folder.
 // Resolving a box that is already resolved changes nothing.

@@ -20,6 +20,9 @@
 # installed; go is not needed then. Without it the script builds aibox from this
 # folder and tests that.
 #
+# AIBOX_TEST_DISTRIBUTION is the distribution of the test box, fedora or ubuntu.
+# Without it the box gets the one of your defaults.
+#
 # AIBOX_TEST_DISPLAY sets the display setting of the test box: off, wayland,
 # wayland+x11 or x11. Without it the box gets "wayland" on a Wayland desktop, "x11"
 # on an X11 desktop, and "off" when there is no desktop session.
@@ -107,6 +110,7 @@ if ls /dev/dri/renderD* >/dev/null 2>&1 || [ -e /proc/driver/nvidia/version ]; t
 fi
 settings_file="$(mktemp)"
 {
+	[ -n "${AIBOX_TEST_DISTRIBUTION:-}" ] && echo "distribution = \"${AIBOX_TEST_DISTRIBUTION}\""
 	echo "display = \"${test_display}\""
 	echo "gpu = ${test_gpu}"
 	echo "port_count = 3"
@@ -158,6 +162,7 @@ if [ "$systemd" = "true" ]; then
 	check "the first shell after starting has the runtime directory of systemd" test "$(in_box 'echo $XDG_RUNTIME_DIR')" = "/run/user/$(id -u)"
 fi
 check "the prompt shows (aibox)" sh -c "podman exec --user '$USER' '$container' bash -lic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
+check "the prompt shows (aibox) in a shell that is no login shell too" sh -c "podman exec --user '$USER' '$container' bash -ic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
 check "manual pages are installed" in_box 'man -w ls'
 
 echo

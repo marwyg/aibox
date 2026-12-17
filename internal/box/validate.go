@@ -64,7 +64,7 @@ func NameTakenError(name string) error {
 func Problems(resolvedBox Box, hostFacts host.Host) []string {
 	checks := []error{
 		ValidateName(resolvedBox.Name),
-		validateUser(resolvedBox.User),
+		validateUser(resolvedBox.User, resolvedBox.Distribution),
 		validateSharedFolder(resolvedBox.SharedFolder, hostFacts.HomeDirectories()...),
 		validateFirstPort(resolvedBox),
 	}
@@ -83,7 +83,7 @@ func DefaultsProblems(defaults Box, hostFacts host.Host) []string {
 	sampleBox = Resolve(sampleBox, hostFacts)
 
 	checks := []error{
-		validateUser(sampleBox.User),
+		validateUser(sampleBox.User, sampleBox.Distribution),
 		validateSharedFolder(sampleBox.SharedFolder, hostFacts.HomeDirectories()...),
 		validateSharedFolderOfDefaults(defaults.SharedFolder),
 	}
@@ -202,17 +202,9 @@ func validateFirstPort(resolvedBox Box) error {
 	return nil
 }
 
-// systemAccountNames are users and groups that exist in a freshly installed
-// system. Creating the box user, or its group of the same name, under one of these
-// names would fail while the box image is built.
-var systemAccountNames = []string{
-	"adm", "audio", "bin", "cdrom", "clock", "daemon", "dbus", "dialout", "disk",
-	"floppy", "ftp", "games", "halt", "input", "kmem", "kvm", "lock", "lp", "mail",
-	"man", "mem", "nobody", "operator", "polkitd", "render", "sgx", "shutdown",
-	"sync", "sys", "tape", "tss", "tty", "users", "utmp", "video", "wheel",
-}
-
-func validateUser(user string) error {
+// validateUser checks the name of the box user. Which names the system already uses
+// depends on the distribution.
+func validateUser(user, distributionName string) error {
 	if user == "root" {
 		return errors.New("the box user cannot be root: the box needs a normal user " +
 			"that matches your user on your host computer")
@@ -220,6 +212,10 @@ func validateUser(user string) error {
 	if !userNamePattern.MatchString(user) {
 		return fmt.Errorf("the user name %q is not usable; use lowercase letters, digits, hyphens and underscores, "+
 			"start with a letter or an underscore, and use at most 32 characters", user)
+	}
+	var systemAccountNames []string
+	if distribution, known := distro.Find(distributionName); known {
+		systemAccountNames = distribution.SystemAccountNames()
 	}
 	if slices.Contains(systemAccountNames, user) || strings.HasPrefix(user, "systemd-") {
 		return fmt.Errorf("the user name %q is already used by the system inside the box; choose another one", user)
