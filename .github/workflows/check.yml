@@ -111,10 +111,11 @@ jobs:
           scripts/package-test.sh
 
       # aibox refuses to run as root, which is the only user of a new container.
+      # The program runuser, which changes to another user, is in util-linux.
       - name: Install the RPM on Fedora
         run: |
           podman run --rm --volume "$PWD:/aibox:ro" registry.fedoraproject.org/fedora:latest \
-            bash -c 'dnf install --assumeyes /aibox/dist/*.rpm && useradd tester && runuser --login tester --command /aibox/scripts/package-test.sh'
+            bash -c 'dnf install --assumeyes util-linux /aibox/dist/*.rpm && useradd tester && runuser --login tester --command /aibox/scripts/package-test.sh'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
