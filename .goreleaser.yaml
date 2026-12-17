@@ -1,0 +1,117 @@
+# What a release of aibox consists of. GoReleaser reads this on GitHub when a
+# version tag is pushed (.github/workflows/release.yml). `make packages` builds
+# the same packages on your own computer and publishes nothing.
+version: 2
+
+# Without this, the name would depend on where the source code was cloned from.
+project_name: aibox
+
+before:
+  hooks:
+    - scripts/release-files.sh
+
+builds:
+  - main: ./cmd/aibox
+    # Without C code the program does not depend on the C library of the
+    # computer it was built on, and runs on every distribution.
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    # Leaves out what only a debugger needs. The version is not set here: Go
+    # writes the git tag into the program (see Version in internal/cli/root.go).
+    ldflags: [-s -w]
+    goos: [linux]
+    # aibox was never tried on another kind of processor.
+    goarch: [amd64]
+
+# For distributions that use neither RPM nor .deb packages.
+archives:
+  - formats: [tar.gz]
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - src: release-files/completion/*
+        dst: completion
+        strip_parent: true
+      - src: release-files/licenses/**/*
+        dst: licenses
+
+nfpms:
+  - formats: [rpm, deb]
+    vendor: Martin Wygas
+    maintainer: Martin Wygas <marwyg@users.noreply.github.com>
+    homepage: https://github.com/marwyg/aibox
+    license: Apache-2.0
+    description: |-
+      Isolated development containers for AI coding agents
+      aibox creates isolated containers, called boxes, in which AI coding agents can
+      work without access to your private files. Each box is a rootless podman
+      container that shares exactly one folder with you.
+    section: utils
+    overrides:
+      deb:
+        dependencies: [podman (>= 5)]
+      rpm:
+        # Without a version: Fedora counts podman's versions differently from
+        # other distributions. `aibox doctor` says when podman is too old.
+        dependencies: [podman]
+    # The shells look for completion files in these folders, so tab completion
+    # works in every terminal that is opened after the installation.
+    contents:
+      - src: release-files/completion/aibox.bash
+        dst: /usr/share/bash-completion/completions/aibox
+      - src: release-files/completion/aibox.fish
+        dst: /usr/share/fish/vendor_completions.d/aibox.fish
+      - src: release-files/completion/aibox.zsh
+        dst: /usr/share/zsh/site-functions/_aibox
+        packager: rpm
+      - src: release-files/completion/aibox.zsh
+        dst: /usr/share/zsh/vendor-completions/_aibox
+        packager: deb
+      - src: LICENSE
+        dst: /usr/share/licenses/aibox/LICENSE
+        packager: rpm
+      - src: NOTICE
+        dst: /usr/share/licenses/aibox/NOTICE
+        packager: rpm
+      - src: release-files/licenses
+        dst: /usr/share/licenses/aibox/libraries
+        type: tree
+        packager: rpm
+      - src: LICENSE
+        dst: /usr/share/doc/aibox/copyright
+        packager: deb
+      - src: NOTICE
+        dst: /usr/share/doc/aibox/NOTICE
+        packager: deb
+      - src: release-files/licenses
+        dst: /usr/share/doc/aibox/libraries
+        type: tree
+        packager: deb
+
+checksum:
+  name_template: checksums.txt
+
+# The notes of a release are written by hand, for users. A list of commits does
+# not tell them what is new.
+changelog:
+  disable: true
+
+release:
+  # GitHub shows a draft only to the owner, who reads it, adds what is new and
+  # publishes it.
+  draft: true
+  header: |
+    ## Install
+
+    Download the package for your distribution below, then run this in the folder
+    you saved it in:
+
+    ```
+    sudo dnf install ./aibox_{{ .Version }}_linux_amd64.rpm    # Fedora
+    sudo apt install ./aibox_{{ .Version }}_linux_amd64.deb    # Ubuntu 26.04 and its variants
+    ```
+
+    Then open a new terminal and run `aibox doctor`.
+
+    ## What is new

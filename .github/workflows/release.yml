@@ -1,0 +1,37 @@
+# Builds the packages of a release when a version tag is pushed, for example
+# v0.1.0, and puts them into a draft on the releases page. Nobody but the owner
+# sees the draft until they publish it there.
+#
+# Before tagging: the check workflow must have passed for the same commit. It
+# tests aibox, and that the packages can be installed.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Creating a release counts as writing to the repository.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The version comes from the tag, which a checkout without history lacks.
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # What goes to users is built without files that other runs left behind.
+          cache: false
+
+      - name: Build the packages and the draft
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

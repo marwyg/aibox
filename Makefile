@@ -1,6 +1,6 @@
 # Developer shortcuts. `make check` is what must pass before a change is done.
 
-.PHONY: build check format test update-golden
+.PHONY: build check format test update-golden packages
 
 build:
 	go build -o bin/aibox ./cmd/aibox
@@ -24,3 +24,8 @@ test:
 # Only these packages have golden files and know the -update flag.
 update-golden:
 	go test ./internal/containerfile/ ./internal/container/ -update
+
+# Builds the RPM, the .deb and the archive of a release into dist/ and publishes
+# nothing. Needs GoReleaser (https://goreleaser.com/install/).
+packages:
+	goreleaser release --snapshot --clean
