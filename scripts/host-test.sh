@@ -195,6 +195,19 @@ echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts
 echo
 echo "== Forwarded ports"
 if [ "${port_count:-0}" -gt 0 ]; then
+	server_is_listening() { podman exec "$container" ss --no-header --listening --tcp --numeric "sport = :${first_port}" | grep -q .; }
+	server_has_stopped() { ! server_is_listening; }
+	# Tries a command for up to 10 seconds. How long a server takes to start depends
+	# on how busy the computer is. Only the server is waited for: the connection from
+	# the host gets a single try, so that a port that works only sometimes is noticed.
+	wait_until() {
+		for _ in $(seq 50); do
+			"$@" && return
+			sleep 0.2
+		done
+		echo "info  gave up waiting: $*"
+	}
+
 	# Every check opens http://localhost:<port>/ like a user would. On the host,
 	# "localhost" means ::1 first; nothing listens there, so the connection is
 	# refused and curl, like browsers, tries 127.0.0.1 next.
@@ -203,10 +216,10 @@ if [ "${port_count:-0}" -gt 0 ]; then
 		# containers are usually told to use, and "localhost" what Vite and Node
 		# use (in the box it means 127.0.0.1, see /etc/gai.conf there).
 		podman exec --detach --user "$USER" "$container" python3 -m http.server "$first_port" --bind "$bind_address" >/dev/null
-		sleep 2
-		check "a server on ${bind_address}:${first_port} in the box is reachable as localhost from the host" curl --silent --fail --max-time 5 --output /dev/null "http://localhost:${first_port}/"
-		in_box "pkill -f http.server" || true
-		sleep 0.5
+		wait_until server_is_listening
+		check "a server on ${bind_address}:${first_port} in the box is reachable as localhost from the host" curl --silent --show-error --fail --max-time 5 --output /dev/null "http://localhost:${first_port}/"
+		podman exec "$container" pkill -f http.server
+		wait_until server_has_stopped
 	done
 
 	check "the ports are bound to 127.0.0.1 only" sh -c "podman port '$container' | grep -q '127.0.0.1:${first_port}' && ! podman port '$container' | grep -v -- '-> 127.0.0.1:'"
