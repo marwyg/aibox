@@ -199,6 +199,12 @@ echo "== Limits"
 # The kernel counts every thread as a process. Podman's own limit is 2048, which
 # builds of large Java projects exceed.
 check "the box may have 16384 processes and threads" test "$(podman exec "$container" cat /sys/fs/cgroup/pids.max)" = "16384"
+if [ "$systemd" = "true" ]; then
+	# Whether a shell falls under systemd's own limit depends on how far systemd had
+	# started when the first program entered the box, so the next check alone could
+	# pass by luck.
+	check "systemd does not set a lower limit for each service" test "$(in_box 'systemctl show --property=DefaultTasksMax --value')" = "infinity"
+fi
 check "a program in the box can start 3000 threads" in_box "python3 -c '
 import threading
 threading.stack_size(65536)

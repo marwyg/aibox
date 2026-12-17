@@ -316,5 +316,14 @@ and the memory of the box is managed by your host computer.`, hostFacts.UserID)
 keeps the box running.`,
 		`CMD ["/sbin/init"]`)
 
-	return step(prepareExplanation, prepareInstruction) + "\n\n" + start
+	return step(prepareExplanation, prepareInstruction) + "\n\n" + letServicesStartAllProcesses() + "\n\n" + start
+}
+
+func letServicesStartAllProcesses() string {
+	return step(
+		`Let one service use all the processes that the box may have. Without this,
+systemd allows each service 15% of them, counting every thread. A shell that
+you open in the box can fall under that limit as well, and the build of a
+large project can exceed it. The limit of the whole box stays as it is.`,
+		"COPY <<'EOF' /etc/systemd/system.conf.d/aibox.conf\n[Manager]\nDefaultTasksMax=infinity\nEOF")
 }

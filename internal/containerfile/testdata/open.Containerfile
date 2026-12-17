@@ -192,6 +192,15 @@ RUN mkdir -p /var/lib/systemd/linger \
     && systemctl mask systemd-resolved.service systemd-resolved-monitor.socket \
         systemd-resolved-varlink.socket systemd-oomd.service systemd-oomd.socket
 
+# Let one service use all the processes that the box may have. Without this,
+# systemd allows each service 15% of them, counting every thread. A shell that
+# you open in the box can fall under that limit as well, and the build of a
+# large project can exceed it. The limit of the whole box stays as it is.
+COPY <<'EOF' /etc/systemd/system.conf.d/aibox.conf
+[Manager]
+DefaultTasksMax=infinity
+EOF
+
 # Start systemd as the first program of the box. It starts the services and
 # keeps the box running.
 CMD ["/sbin/init"]
