@@ -45,15 +45,18 @@ This is the menu, with the settings a box has today:
 **1. Install aibox.**
 
 You need Linux with podman 5 or newer, on a computer with an Intel or AMD processor (x86_64).
-Download the package for your distribution from the
-[releases page](https://github.com/marwyg/aibox/releases/latest). Then, in the folder you saved
-it in, on Fedora:
+
+On Fedora 44 and 45, from [COPR](https://copr.fedorainfracloud.org/coprs/marwyg/aibox/). New
+versions then come with your normal updates:
 
 ```console
-sudo dnf install ./aibox_*_linux_amd64.rpm
+sudo dnf copr enable marwyg/aibox
+sudo dnf install aibox
 ```
 
-On Ubuntu 26.04 and its variants, such as Kubuntu:
+On Ubuntu 26.04 and its variants, such as Kubuntu, download the `.deb` from the
+[releases page](https://github.com/marwyg/aibox/releases/latest). Then, in the folder you saved
+it in:
 
 ```console
 sudo apt install ./aibox_*_linux_amd64.deb

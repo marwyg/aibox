@@ -79,23 +79,30 @@ podman is too old.
 
 ### With a package
 
-The [releases page](https://github.com/marwyg/aibox/releases/latest) has an RPM for Fedora and a
-`.deb` for Ubuntu 26.04 and its variants, such as Kubuntu. Both are for computers with an Intel
-or AMD processor (x86_64). In the folder you saved the package in, on Fedora:
+The packages are for computers with an Intel or AMD processor (x86_64). They install podman too
+if it is missing, and set up the tab key for bash, zsh and fish.
+
+On Fedora 44 and 45, add the repository of aibox on
+[COPR](https://copr.fedorainfracloud.org/coprs/marwyg/aibox/), Fedora's service for personal
+package repositories. COPR builds and signs the package, and new versions come with your normal
+updates:
 
 ```
-sudo dnf install ./aibox_*_linux_amd64.rpm
+sudo dnf copr enable marwyg/aibox
+sudo dnf install aibox
 ```
 
-On Ubuntu:
+On Ubuntu 26.04 and its variants, such as Kubuntu, download the `.deb` from the
+[releases page](https://github.com/marwyg/aibox/releases/latest). Then, in the folder you saved
+it in:
 
 ```
 sudo apt install ./aibox_*_linux_amd64.deb
 ```
 
-The package installs podman too if it is missing, and sets up the tab key for bash, zsh and
-fish. The packages are not signed; `checksums.txt` on the same page lets you check that a
-download is complete (`sha256sum --check --ignore-missing checksums.txt`).
+The releases page has an RPM too, for those who do not want to add a repository. The packages
+there are not signed; `checksums.txt` on the same page lets you check that a download is
+complete (`sha256sum --check --ignore-missing checksums.txt`).
 
 If you built aibox yourself before, remove that copy and its completion file. Your shell would
 keep using them in place of the package:
@@ -323,8 +330,13 @@ If `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is set, aibox uses those folders in plac
 
 ## Updating aibox
 
-With a package: download the new one and install it the same way as the first. aibox does not
-look for new versions by itself.
+From COPR, new versions come with `sudo dnf upgrade`. If you installed the RPM of the releases
+page, you can change to COPR at any time: `sudo dnf copr enable marwyg/aibox`, then
+`sudo dnf upgrade --refresh aibox`.
+
+With a package from the releases page: download the new one and install it the same way as the
+first. aibox does not look for new versions by itself. GitHub can tell you about them: choose
+"Watch", "Custom" and "Releases" on the [page of aibox](https://github.com/marwyg/aibox).
 
 From the source code:
 
@@ -349,7 +361,8 @@ existing box gets that change the next time you run `aibox rebuild` for it.
    The shared folder of a box is kept unless you add `--delete-shared-folder`.
 
 2. Remove the program: `sudo dnf remove aibox` on Fedora, `sudo apt remove aibox` on Ubuntu. If
-   you built it yourself, remove it and its completion file:
+   you added the repository on COPR, `sudo dnf copr remove marwyg/aibox` removes that. If you
+   built aibox yourself, remove it and its completion file:
 
    ```
    rm ~/.local/bin/aibox ~/.local/share/bash-completion/completions/aibox
@@ -456,8 +469,10 @@ git push origin v0.1.0
 ```
 
 GitHub builds the packages with [GoReleaser](https://goreleaser.com) and puts them into a draft
-on the releases page ([.goreleaser.yaml](../.goreleaser.yaml)). Write there what is new, then
-publish it. `aibox --version` shows the number of the tag; it is written down nowhere else.
+on the releases page ([.goreleaser.yaml](../.goreleaser.yaml)). Then let COPR build the RPM: on
+its website, set "Committish" of the package to the tag and click "Rebuild"
+([.copr/](../.copr)). When that is done, write in the draft what is new, and publish it.
+`aibox --version` shows the number of the tag; it is written down nowhere else.
 
 The tests never start a container; they check the generated Containerfiles and podman
 arguments against files in `testdata/`. `scripts/host-test.sh` covers what only a real host can

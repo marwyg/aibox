@@ -104,13 +104,22 @@ release:
   header: |
     ## Install
 
-    Download the package for your distribution below, then run this in the folder
-    you saved it in:
+    On Fedora 44 and 45:
 
     ```
-    sudo dnf install ./aibox_{{ .Version }}_linux_amd64.rpm    # Fedora
-    sudo apt install ./aibox_{{ .Version }}_linux_amd64.deb    # Ubuntu 26.04 and its variants
+    sudo dnf copr enable marwyg/aibox
+    sudo dnf install aibox
     ```
+
+    On Ubuntu 26.04 and its variants, download the `.deb` below, then run this in the
+    folder you saved it in:
+
+    ```
+    sudo apt install ./aibox_{{ .Version }}_linux_amd64.deb
+    ```
+
+    If you have aibox already, `sudo dnf upgrade` updates it on Fedora; on Ubuntu, install
+    the new `.deb` the same way.
 
     Then open a new terminal and run `aibox doctor`.
 
