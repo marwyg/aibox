@@ -462,13 +462,16 @@ make update-golden  # rewrite the expected Containerfiles and podman arguments a
 scripts/host-test.sh  # end-to-end test with real podman, on a real desktop
 ```
 
-On GitHub, every push and every pull request runs `make check`, checks that `go.mod` is tidy,
+On GitHub, every push to `main` or `dev` and every pull request runs `make check`, checks that `go.mod` is tidy,
 and looks for known vulnerabilities in the libraries aibox uses. It also creates a real box, and
 builds the packages and installs them on Fedora and Ubuntu
 ([.github/workflows/check.yml](../.github/workflows/check.yml)).
 
-To release a version, wait until these checks have passed for the commit, then tag it and push
-the tag:
+New work is collected on the branch `dev`. `main` is what was released last, so that the README
+on GitHub describes the aibox that people can install.
+
+To release a version, merge `dev` into `main` with a pull request and wait until the checks have
+passed for `main`. Then tag that commit and push the tag:
 
 ```
 git tag v0.1.0

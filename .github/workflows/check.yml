@@ -15,7 +15,8 @@ name: check
 
 on:
   push:
-    branches: [main]
+    # main is what was released last, dev is what the next release will be.
+    branches: [main, dev]
   pull_request:
   # Once a week, so that a newly published vulnerability shows up without a push.
   schedule:
