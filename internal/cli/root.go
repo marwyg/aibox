@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"runtime/debug"
@@ -19,7 +20,11 @@ import (
 // git tag of the release, which Go writes into the program when it builds it, so
 // there is no number here to forget. A program built between two releases gets a
 // longer version, which ends in the time and the commit it was built from.
-var Version = versionOfBuild(debug.ReadBuildInfo())
+var Version = cmp.Or(packagedVersion, versionOfBuild(debug.ReadBuildInfo()))
+
+// packagedVersion is empty, except in a package that was built from source code
+// without its git history. The build sets it (see .copr/aibox.spec).
+var packagedVersion string
 
 // versionOfBuild returns the version that Go wrote into the program, without the
 // "v" of the git tag, or "development" when Go knew none, for example because the

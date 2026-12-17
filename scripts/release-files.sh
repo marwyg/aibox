@@ -4,7 +4,8 @@
 # the tab completion for bash, zsh and fish, and the licenses of the Go libraries
 # that are built into the program. Those licenses ask to be passed on with it.
 #
-# GoReleaser runs this before it builds (see .goreleaser.yaml).
+# GoReleaser runs this before it builds (see .goreleaser.yaml), and so does COPR
+# (see .copr/aibox.spec).
 #
 # Usage:   scripts/release-files.sh
 # Result:  the folder release-files/, which git ignores.
@@ -28,6 +29,8 @@ done
 # Only the libraries that end up in the Linux program, not everything in go.mod.
 libraries="$(GOOS=linux go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/aibox | sort -u)"
 while read -r library folder; do
+	# Go names no folder for libraries that were packed together with the source code.
+	folder="${folder:-vendor/$library}"
 	found=""
 	for license in "$folder"/LICENSE* "$folder"/COPYING* "$folder"/NOTICE*; do
 		[ -f "$license" ] || continue

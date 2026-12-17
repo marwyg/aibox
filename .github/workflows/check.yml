@@ -8,8 +8,9 @@
 # no graphics card and no SELinux, so the script skips those parts by itself;
 # what it checks here is building, the shared folder, the isolation, the forwarded
 # ports, systemd in the box, rebuild and delete. The RPM is installed on Fedora in
-# a container, where no box can be created. Both packages can be downloaded from
-# the page of the run, to try them before there is a release.
+# a container, where no box can be created, and so is the RPM that COPR would
+# build from the source code. The packages of a release can be downloaded from the
+# page of the run, to try them before there is a release.
 name: check
 
 on:
@@ -114,3 +115,19 @@ jobs:
         run: |
           podman run --rm --volume "$PWD:/aibox:ro" registry.fedoraproject.org/fedora:latest \
             bash -c 'dnf install --assumeyes util-linux /aibox/dist/*.rpm && useradd tester && runuser --login tester --command /aibox/scripts/package-test.sh'
+
+      # COPR works in two steps as well: the source package as root, then the RPM
+      # as another user. It finds mistakes only after a release, this does before.
+      - name: Build the RPM as COPR does, and install it
+        if: always()
+        run: |
+          podman run --rm --volume "$PWD:/aibox:ro" registry.fedoraproject.org/fedora:latest bash -c '
+            set -e
+            dnf install --assumeyes make util-linux
+            cp --recursive /aibox /source
+            cd /source
+            make -f .copr/Makefile srpm outdir=/tmp/source-package
+            useradd tester
+            runuser --login tester --command "rpmbuild --rebuild /tmp/source-package/*.src.rpm"
+            dnf install --assumeyes /home/tester/rpmbuild/RPMS/x86_64/*.rpm
+            runuser --login tester --command /aibox/scripts/package-test.sh'
