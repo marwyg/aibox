@@ -60,6 +60,50 @@ func TestPodmanObjectNames(t *testing.T) {
 	}
 }
 
+func TestTheSharedFolderCanHaveAnotherNameInTheBox(t *testing.T) {
+	for _, test := range []struct{ name, wantInBox, wantForUser string }{
+		{"", "/home/anna/host-share", "~/host-share"},
+		{"projects", "/home/anna/projects", "~/projects"},
+	} {
+		box := Box{User: "anna", SharedFolderName: test.name}
+		if got := box.SharedFolderInBox(); got != test.wantInBox {
+			t.Errorf("name %q: the shared folder is at %q, want %q", test.name, got, test.wantInBox)
+		}
+		if got := box.SharedFolderInBoxForUser(); got != test.wantForUser {
+			t.Errorf("name %q: the user reads %q, want %q", test.name, got, test.wantForUser)
+		}
+	}
+}
+
+func TestValidateChecksTheNameOfTheSharedFolderInTheBox(t *testing.T) {
+	validate := func(name string) error {
+		resolvedBox := validBox()
+		resolvedBox.SharedFolderName = name
+		return Validate(resolvedBox, testHost())
+	}
+	for _, name := range []string{"", "host-share", "projects", "Work_2", "web.shop"} {
+		if err := validate(name); err != nil {
+			t.Errorf("%q should be accepted, got: %v", name, err)
+		}
+	}
+	for description, name := range map[string]string{
+		"the home directory itself":               ".",
+		"a folder outside the home directory":     "../../etc",
+		"a full path":                             "/etc",
+		"a folder in a folder":                    "work/webshop",
+		"a hidden folder with logins":             ".ssh",
+		"a colon, which podman takes apart":       "work:ro",
+		"a space, which the Containerfile splits": "my work",
+		"shell characters":                        "$(reboot)",
+		"a line break":                            "work\nRUN reboot",
+		"a name that is too long":                 strings.Repeat("a", 65),
+	} {
+		if err := validate(name); err == nil || !strings.Contains(err.Error(), "for the shared folder in the box") {
+			t.Errorf("%s: %q should be refused, got: %v", description, name, err)
+		}
+	}
+}
+
 func TestForwardedPorts(t *testing.T) {
 	tests := []struct {
 		name string

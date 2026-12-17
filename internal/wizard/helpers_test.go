@@ -32,12 +32,16 @@ func (session *testSession) send(message tea.Msg) {
 	session.model = next.(model)
 }
 
+// sharedFolderTitle is the title under which the menu shows the shared folder.
+const sharedFolderTitle = "Shared folder (host → box)"
+
 // namedKeys are the keys that press knows, under the names Bubble Tea gives them.
 var namedKeys = map[string]tea.KeyPressMsg{
 	"enter":  {Code: tea.KeyEnter},
 	"esc":    {Code: tea.KeyEscape},
 	"up":     {Code: tea.KeyUp},
 	"down":   {Code: tea.KeyDown},
+	"tab":    {Code: tea.KeyTab},
 	"ctrl+c": {Code: 'c', Mod: tea.ModCtrl},
 	"ctrl+r": {Code: 'r', Mod: tea.ModCtrl},
 	"ctrl+s": {Code: 's', Mod: tea.ModCtrl},

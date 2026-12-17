@@ -58,6 +58,7 @@ podman is too old.
 - **A normal Linux system.** systemd, manual pages, an editor, git, a compiler and the usual
   command-line tools are installed. Your user in the box has your name and passwordless sudo.
 - **One shared folder per box.** `~/aibox/<box>/` on your host computer is `~/host-share` in the box.
+  Both can be changed under "Shared folder" in the menu.
 - **Windows and the graphics card, if you want them.** Switched on, programs in the box can
   open windows on your desktop and use your graphics card.
 - **Forwarded ports, if you want them.** Say how many ports a box should get, and aibox picks
@@ -203,11 +204,12 @@ aibox create worker --yes --from no-desktop.toml
 ```
 
 The settings are `distribution`, `release`, `systemd`, `packages`, `agents` (the names from
-`agents.toml`, for example `["claude-code"]`), `user`, `display` (`"off"`, `"wayland"`,
-`"wayland+x11"` or `"x11"`), `gpu`, `port_count` and `memory_limit_gb` (0 for no limit). A `name` in the file is used when you give
+`agents.toml`, for example `["claude-code"]`), `user`, `shared_folder_name` (the name of the
+shared folder in the box), `display` (`"off"`, `"wayland"`, `"wayland+x11"` or `"x11"`), `gpu`,
+`port_count` and `memory_limit_gb` (0 for no limit). A `name` in the file is used when you give
 none on the command line. A file with a setting that aibox does not know, such as a misspelled
 one, is refused, so that a typo never gives you a more open box than you asked for. The shared
-folder and the ports are never taken from the file: every box gets its own.
+folder on your host computer and the ports are never taken from the file: every box gets its own.
 
 `packages` replaces the whole list of your defaults, so a file that adds one package must list
 the others too; copying the list from your `defaults.toml` is the easiest way. The `box.toml`
@@ -232,6 +234,11 @@ carried over. Both also stop a running box, which ends every program in it.
 - What you install into your home directory is kept, for example Python packages installed with
   `pip install --user`, or tools that install themselves into `~/.local`.
 - Keep data that matters, such as a database, in the home directory or in the shared folder.
+
+If you give the shared folder another name in an existing box, your files are in the folder with
+the new name. An empty folder with the old name stays behind in the home directory of the box.
+It is no longer shared: files that a program still writes there do not reach your host computer.
+Remove it with `sudo rmdir ~/host-share`.
 
 ## AI agents
 

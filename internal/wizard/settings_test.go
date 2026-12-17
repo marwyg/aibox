@@ -27,14 +27,20 @@ func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {
 			hasChoices := checked.choices != nil
 			hasToggles := checked.toggles != nil && checked.storeTicked != nil && checked.menuValue != nil
 			hasText := checked.editableText != nil && checked.storeText != nil && checked.menuValue != nil
+			hasFields := len(checked.fields) > 0 && checked.menuValue != nil
+			for _, field := range checked.fields {
+				if field.label == "" || field.description == "" || field.editableText == nil || field.storeText == nil {
+					t.Errorf("the field %q is incomplete", field.label)
+				}
+			}
 			ways := 0
-			for _, has := range []bool{hasChoices, hasToggles, hasText} {
+			for _, has := range []bool{hasChoices, hasToggles, hasText, hasFields} {
 				if has {
 					ways++
 				}
 			}
 			if ways != 1 {
-				t.Fatal("a setting must be edited in exactly one way: by choices, by ticking or by text")
+				t.Fatal("a setting must be edited in exactly one way: by choices, by ticking, by text or by several texts")
 			}
 			if checked.multiline && checked.defaultText == nil {
 				t.Error("a list needs a default to reset to")
@@ -317,9 +323,10 @@ func TestSharedFolderValue(t *testing.T) {
 		draft  box.Box
 		wanted string
 	}{
-		{"fills in the home directory and the name", box.Box{Name: "web", SharedFolder: "~/aibox/{name}"}, "/home/anna/aibox/web"},
-		{"keeps the placeholder while there is no name", box.Box{SharedFolder: "~/aibox/{name}"}, "/home/anna/aibox/{name}"},
-		{"shows a full path as it is", box.Box{Name: "web", SharedFolder: "/srv/boxes/web"}, "/srv/boxes/web"},
+		{"fills in the name", box.Box{Name: "web", SharedFolder: "~/aibox/{name}"}, "~/aibox/web → ~/host-share"},
+		{"keeps the placeholder while there is no name", box.Box{SharedFolder: "~/aibox/{name}"}, "~/aibox/{name} → ~/host-share"},
+		{"shows a full path as it is", box.Box{Name: "web", SharedFolder: "/srv/boxes/web"}, "/srv/boxes/web → ~/host-share"},
+		{"shows another name in the box", box.Box{Name: "web", SharedFolder: "~/aibox/{name}", SharedFolderName: "projects"}, "~/aibox/web → ~/projects"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

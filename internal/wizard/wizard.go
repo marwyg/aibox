@@ -10,7 +10,7 @@
 //	check.go     what is wrong with a draft, using the rules of package box
 //	model.go     the main menu: which row is highlighted, which keys do what
 //	view.go      how the main menu is drawn
-//	editor*.go   the four small screens that change one setting
+//	editor*.go   the five small screens that change one setting
 //	layout.go    colours and text wrapping shared by all screens
 package wizard
 

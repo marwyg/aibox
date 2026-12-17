@@ -22,7 +22,7 @@ func TestMenuListsEverySettingWithItsValue(t *testing.T) {
 		"systemd Yes",
 		"Packages 54 packages",
 		"User anna (same as on your host computer)",
-		"Shared folder /home/anna/aibox/demo",
+		"Shared folder (host → box) ~/aibox/demo → ~/host-share",
 		"Open windows on your desktop Yes — Wayland programs only",
 		"Graphics card (GPU) Yes",
 		"Forwarded ports 3 ports (chosen when the box is built)",
@@ -37,9 +37,9 @@ func TestMenuValuesStartInOneColumn(t *testing.T) {
 	valueColumns := []int{}
 	for _, line := range session.lines() {
 		plain := styleCodes.ReplaceAllString(line, "")
-		for _, value := range []string{"fedora", "latest", "54 packages", "anna (same", "/home/anna"} {
+		for _, value := range []string{"fedora", "latest", "54 packages", "anna (same", "~/aibox"} {
 			if column := strings.Index(plain, value); column >= 0 {
-				valueColumns = append(valueColumns, column)
+				valueColumns = append(valueColumns, lipgloss.Width(plain[:column]))
 			}
 		}
 	}
@@ -76,9 +76,9 @@ func TestMovingThroughTheMenu(t *testing.T) {
 func TestPanelExplainsTheHighlightedSetting(t *testing.T) {
 	session := start(t, createOptions())
 
-	session.goTo("Shared folder")
+	session.goTo(sharedFolderTitle)
 	session.expectText(
-		"This folder on your host computer appears as ~/host-share inside the box",
+		"The one folder that your host computer and the box both use",
 		"Security: Programs in the box can read, change and delete everything in this folder",
 	)
 
@@ -317,7 +317,7 @@ func TestSetupModeHasNoNameAndChecksOnlyDefaults(t *testing.T) {
 		"Default settings for new boxes",
 		"Choose once how new boxes start. Each box can still be set up differently.",
 		"> Distribution",
-		"Shared folder /home/anna/aibox/{name}",
+		"Shared folder (host → box) ~/aibox/{name} → ~/host-share",
 		"Save defaults",
 	)
 	for _, shown := range session.model.settings {
@@ -418,7 +418,7 @@ func TestLongValuesAreShownInFull(t *testing.T) {
 
 	plain := styleCodes.ReplaceAllString(session.model.View().Content, "")
 	withoutLayout := strings.Join(strings.Fields(plain), "")
-	if !strings.Contains(withoutLayout, "/home/anna/projects/customers/a-customer-with-a-long-name/experiments/demo") {
+	if !strings.Contains(withoutLayout, "~/projects/customers/a-customer-with-a-long-name/experiments/demo→~/host-share") {
 		t.Errorf("the shared folder is not shown in full:\n%s", plain)
 	}
 }
@@ -441,6 +441,10 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	x11.Draft.Name = "demo"
 	x11.Draft.Display = box.DisplayX11
 
+	// The same desktop, with a choice that is meant for a Wayland session.
+	x11WithWaylandChoice := x11
+	x11WithWaylandChoice.Draft.Display = box.DisplayWayland
+
 	// An NVIDIA card on a desktop that does not keep programs apart, with windows
 	// and the graphics card on: both settings speak of the devices that control
 	// monitors, besides SELinux and the untested marks.
@@ -460,7 +464,8 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 		"create": createOptions(), "create with SELinux": fedoraDesktop,
 		"edit": editOptions(), "edit of a running box": runningBox, "setup": setupOptions(),
 		"create on KDE Plasma": kde, "create on an X11 desktop": x11,
-		"create with an NVIDIA card and windows": nvidiaWithWindows,
+		"create on an X11 desktop with the Wayland choice": x11WithWaylandChoice,
+		"create with an NVIDIA card and windows":           nvidiaWithWindows,
 	}
 	// The notes of the display setting depend on the desktop and on the choice,
 	// so every Wayland desktop that aibox tells apart is tried with every
@@ -544,7 +549,7 @@ func TestEscAsksBeforeItThrowsChangesAway(t *testing.T) {
 func TestEscLeavesAtOnceWhenNothingWasChanged(t *testing.T) {
 	session := start(t, createOptions())
 	// Opening an editor and leaving it with esc changes nothing.
-	session.open("Shared folder")
+	session.open(sharedFolderTitle)
 	session.press("esc")
 
 	session.press("esc")
@@ -615,12 +620,12 @@ func TestTheSharedFolderSaysThatItsSELinuxLabelChanges(t *testing.T) {
 	withSELinux := createOptions()
 	withSELinux.Host.SELinuxEnforcing = true
 	session := start(t, withSELinux)
-	session.goTo("Shared folder")
+	session.goTo(sharedFolderTitle)
 	session.expectText("changes its SELinux label for good")
 
 	// A host without SELinux has no labels to speak of.
 	session = start(t, createOptions())
-	session.goTo("Shared folder")
+	session.goTo(sharedFolderTitle)
 	session.expectNoText("SELinux label")
 }
 

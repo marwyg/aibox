@@ -306,7 +306,7 @@ func TestDefaultsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, setting := range []string{"name =", "first_port ="} {
-		if strings.Contains(string(written), setting) {
+		if strings.Contains("\n"+string(written), "\n"+setting) {
 			t.Errorf("defaults.toml contains %q:\n%s", setting, written)
 		}
 	}

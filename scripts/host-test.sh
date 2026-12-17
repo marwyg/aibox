@@ -110,6 +110,8 @@ settings_file="$(mktemp)"
 	echo "display = \"${test_display}\""
 	echo "gpu = ${test_gpu}"
 	echo "port_count = 3"
+	# Not the usual name, to see that another one works.
+	echo "shared_folder_name = \"test-files\""
 	# Small, so that the check that goes beyond it does not take long.
 	echo "memory_limit_gb = 4"
 } > "$settings_file"
@@ -161,22 +163,22 @@ check "manual pages are installed" in_box 'man -w ls'
 echo
 echo "== Shared folder"
 echo "from the host" > "${shared_folder}/host-file"
-check "a file created on the host is visible in the box" in_box 'grep -q "from the host" ~/host-share/host-file'
-check "the box can create files in the shared folder" in_box 'echo "from the box" > ~/host-share/box-file'
+check "a file created on the host is visible in the box" in_box 'grep -q "from the host" ~/test-files/host-file'
+check "the box can create files in the shared folder" in_box 'echo "from the box" > ~/test-files/box-file'
 check "a file created in the box belongs to you on the host" test "$(stat -c %U "${shared_folder}/box-file" 2>&1)" = "$USER"
 check "your real home directory is not visible in the box" sh -c "! podman exec '$container' test -e '/home/$USER/.ssh' && ! podman exec '$container' test -e '$HOME/.bash_history'"
 
 echo
 echo "== Isolation"
 # Root in the box must be an unprivileged id on this computer, not you and not root.
-in_box 'sudo touch ~/host-share/root-file'
+in_box 'sudo touch ~/test-files/root-file'
 owner_of_root_file="$(stat -c %u "${shared_folder}/root-file" 2>&1)"
 if [ "$owner_of_root_file" != "0" ] && [ "$owner_of_root_file" != "$(id -u)" ]; then
 	pass "a file created by root in the box belongs to an unprivileged id here (${owner_of_root_file})"
 else
 	fail "a file created by root in the box belongs to an unprivileged id here" "owner: ${owner_of_root_file}"
 fi
-in_box 'sudo rm ~/host-share/root-file'
+in_box 'sudo rm ~/test-files/root-file'
 check "the box has its own process list" test "$(podman exec "$container" sh -c 'ls -d /proc/[0-9]* | wc -l')" -lt "$(ls -d /proc/[0-9]* | wc -l)"
 check "the box does not see the environment of this computer" sh -c "! podman exec '$container' printenv XDG_SESSION_ID"
 # /dev/dri/card* belong to every graphics card, /dev/nvidia-modeset to NVIDIA's
@@ -383,10 +385,12 @@ echo
 echo "== Stop, rebuild, keep the home directory"
 check "aibox stop" "$aibox" stop "$box_name"
 check "aibox list shows the box as stopped" sh -c "'$aibox' list | grep '$box_name' | grep -q stopped"
+# The home directory of the box has no folder of this name yet, unlike in a new box.
+sed -i 's/^shared_folder_name = .*/shared_folder_name = "renamed-files"/' "$box_file"
 check "aibox rebuild" "$aibox" rebuild "$box_name"
 check "aibox start after rebuild" "$aibox" start "$box_name"
 check "the home directory survived the rebuild" in_box 'test -e ~/.aibox-selftest'
-check "the shared folder survived the rebuild" in_box 'test -e ~/host-share/box-file'
+check "the shared folder survived the rebuild, under its new name in the box" in_box 'test -e ~/renamed-files/box-file'
 
 trap - EXIT
 cleanup

@@ -18,8 +18,8 @@ import (
 //
 // A setting is edited in one of three ways, and it fills in the fields for that
 // way: by choosing from a list (choices), by ticking items in a list (menuValue,
-// toggles and storeTicked), or by typing text (menuValue, editableText and
-// storeText).
+// toggles and storeTicked), by typing text (menuValue, editableText and
+// storeText), or by typing several texts (menuValue and fields).
 type setting struct {
 	title string
 
@@ -70,11 +70,27 @@ type setting struct {
 	multiline   bool
 	defaultText func(draft box.Box) string
 
+	// fields are the parts of a setting that consists of several short texts, such
+	// as the two names of the shared folder.
+	fields []textField
+
 	// toggles returns the items of a setting that is edited by ticking any number
 	// of them, such as the AI agents. storeTicked stores the IDs of the items that
 	// are ticked when the user accepts, in the order of the list.
 	toggles     func(draft box.Box) []toggle
 	storeTicked func(draft *box.Box, ticked []string)
+}
+
+// A textField is one of several texts that make up a setting. Its functions do what
+// the functions of the same name in setting do.
+type textField struct {
+	label string
+
+	// description says what to type. It is shown while the field is highlighted.
+	description string
+
+	editableText func(draft box.Box) string
+	storeText    func(draft *box.Box, text string) error
 }
 
 // A toggle is one item of a setting that is edited by ticking items.
@@ -234,10 +250,8 @@ func allSettings(catalog agents.Catalog) []setting {
 			},
 		},
 		{
-			title: "Shared folder",
-			description: "This folder on your host computer appears as ~/host-share inside the box. " +
-				"~ stands for your home directory, " + box.NamePlaceholder +
-				" for the name of the box.",
+			title:        "Shared folder (host → box)",
+			description:  "The one folder that your host computer and the box both use.",
 			securityNote: container.SharedFolderExposure,
 			hostNote: func(hostFacts host.Host) string {
 				if hostFacts.SELinuxEnforcing {
@@ -245,11 +259,25 @@ func allSettings(catalog agents.Catalog) []setting {
 				}
 				return ""
 			},
-			menuValue:    sharedFolderValue,
-			editableText: func(draft box.Box) string { return draft.SharedFolder },
-			storeText: func(draft *box.Box, text string) error {
-				draft.SharedFolder = text
-				return nil
+			menuValue: sharedFolderValue,
+			fields: []textField{
+				{
+					label: "On your host computer",
+					description: "~ stands for your home directory on your host computer, " + box.NamePlaceholder +
+						" for the name of the box.",
+					editableText: func(draft box.Box) string { return draft.SharedFolder },
+					storeText: func(draft *box.Box, text string) error {
+						draft.SharedFolder = text
+						return nil
+					},
+				},
+				{
+					label: "In the box",
+					description: "The name of the folder in the home directory of the box. If the box already has a " +
+						"folder of that name, the shared folder hides it.",
+					editableText: func(draft box.Box) string { return draft.SharedFolderInBoxForUser() },
+					storeText:    storeSharedFolderName,
+				},
 			},
 		},
 		{
@@ -433,13 +461,31 @@ func defaultPackagesText(draft box.Box) string {
 	return strings.Join(distribution.DefaultPackages(), "\n")
 }
 
-// sharedFolderValue shows the folder as a full path. While the box has no name
-// yet, the placeholder stays visible in the path instead of leaving a gap.
+// sharedFolderValue shows where the folder is on the host and in the box. While
+// the box has no name yet, the placeholder stays visible in the path instead of
+// leaving a gap.
 func sharedFolderValue(draft box.Box, hostFacts host.Host) string {
 	if draft.Name == "" {
 		draft.Name = box.NamePlaceholder
 	}
-	return box.Resolve(draft, hostFacts).SharedFolder
+	folderOnHost := box.Resolve(draft, hostFacts).SharedFolder
+	if insideHome, isInside := strings.CutPrefix(folderOnHost, hostFacts.HomeDirectory+"/"); isInside {
+		// Short, so that both paths fit on one line.
+		folderOnHost = "~/" + insideHome
+	}
+	return folderOnHost + " → " + draft.SharedFolderInBoxForUser()
+}
+
+// storeSharedFolderName stores the name that the shared folder has in the box. The
+// menu shows it as "~/host-share", so it is accepted with and without "~/".
+func storeSharedFolderName(draft *box.Box, text string) error {
+	draft.SharedFolderName = strings.TrimPrefix(text, "~/")
+	if draft.SharedFolderName == box.DefaultSharedFolderName {
+		// Stored the way a box has it that never changed this setting. Otherwise
+		// aibox would take an older box for a changed one.
+		draft.SharedFolderName = ""
+	}
+	return nil
 }
 
 // forwardedPortsValue shows the ports the box has, or how many it will get while

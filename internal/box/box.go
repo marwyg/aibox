@@ -17,6 +17,7 @@
 package box
 
 import (
+	"cmp"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -50,9 +51,15 @@ type Box struct {
 	// which means "the same name as the user has on the host".
 	User string `toml:"user"`
 
-	// SharedFolder is the folder on the host that appears as ~/host-share inside
-	// the box. In a draft it may start with "~" and contain "{name}".
+	// SharedFolder is the folder on the host that the box can use as well. In a
+	// draft it may start with "~" and contain "{name}".
 	SharedFolder string `toml:"shared_folder"`
+
+	// SharedFolderName is the name under which the shared folder appears in the
+	// home directory of the box user. It may be empty, which means
+	// DefaultSharedFolderName; that is also what a box has whose file was written
+	// before this setting existed. SharedFolderInBox is the way to read it.
+	SharedFolderName string `toml:"shared_folder_name"`
 
 	// Display decides whether programs in the box may open windows on the host desktop.
 	Display Display `toml:"display"`
@@ -99,6 +106,10 @@ func (display Display) UsesWayland() bool {
 func (display Display) UsesX11() bool {
 	return display == DisplayX11 || display == DisplayWaylandAndX11
 }
+
+// DefaultSharedFolderName is the name that the shared folder has in a box unless
+// the user chooses another one.
+const DefaultSharedFolderName = "host-share"
 
 // NamePlaceholder is replaced by the box name in the shared folder of a draft.
 const NamePlaceholder = "{name}"
@@ -150,7 +161,17 @@ func (box Box) HomeInBox() string {
 
 // SharedFolderInBox is where the shared folder appears inside the box.
 func (box Box) SharedFolderInBox() string {
-	return box.HomeInBox() + "/host-share"
+	return box.HomeInBox() + "/" + box.sharedFolderNameOrDefault()
+}
+
+// SharedFolderInBoxForUser writes SharedFolderInBox the way the user reads and
+// types it in the box, for example "~/host-share".
+func (box Box) SharedFolderInBoxForUser() string {
+	return "~/" + box.sharedFolderNameOrDefault()
+}
+
+func (box Box) sharedFolderNameOrDefault() string {
+	return cmp.Or(box.SharedFolderName, DefaultSharedFolderName)
 }
 
 // ForwardedPorts lists the port numbers forwarded from the host into the box.

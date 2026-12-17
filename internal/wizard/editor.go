@@ -27,6 +27,8 @@ func openEditor(opened setting, draft box.Box, options Options, window screen) (
 		return newChoiceEditor(opened, draft, options.Host), nil
 	case opened.toggles != nil:
 		return newToggleEditor(opened, draft, options.Host), nil
+	case opened.fields != nil:
+		return newFieldsEditor(opened, draft, options, window)
 	case opened.multiline:
 		return newListEditor(opened, draft, options, window)
 	default:

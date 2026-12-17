@@ -36,17 +36,22 @@ func problemsOf(options Options, draft box.Box) []string {
 	return problems
 }
 
-// changeText stores text that the user typed for a setting. When the text can be
-// used, it returns the changed draft and no problems. Otherwise it returns the
-// draft as it was and the problems that keep the text from being used: the setting
+// changeText stores text that the user typed for a setting (see changeDraft).
+func changeText(changedSetting setting, draft box.Box, text string, options Options) (box.Box, []string) {
+	return changeDraft(draft, options, func(draft *box.Box) error { return changedSetting.storeText(draft, text) })
+}
+
+// changeDraft changes the draft with store, which stores what the user typed. When
+// that can be used, it returns the changed draft and no problems. Otherwise it
+// returns the draft as it was and the problems that keep it from being used: store
 // cannot read it, or the draft would get problems that it did not have before.
 //
 // Only new problems count. A draft is often incomplete while the user works on it
 // (a new box has no name at first), and that must not stop them from changing
 // another setting. Everything is checked again when the user confirms.
-func changeText(changedSetting setting, draft box.Box, text string, options Options) (box.Box, []string) {
+func changeDraft(draft box.Box, options Options, store func(draft *box.Box) error) (box.Box, []string) {
 	changedDraft := draft
-	if err := changedSetting.storeText(&changedDraft, text); err != nil {
+	if err := store(&changedDraft); err != nil {
 		return draft, []string{err.Error()}
 	}
 	if changedDraft.PortCount == options.Draft.PortCount {

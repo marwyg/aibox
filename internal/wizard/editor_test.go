@@ -219,24 +219,72 @@ func TestTheMenuSaysWhenPodmanCannotLimitMemory(t *testing.T) {
 	session.expectText("a limit has no effect")
 }
 
-func TestTextEditorForTheSharedFolder(t *testing.T) {
+func TestFieldsEditorForTheSharedFolder(t *testing.T) {
 	session := start(t, createOptions())
 
-	session.open("Shared folder")
-	session.expectText("> ~/aibox/{name}", "Security: Programs in the box can read, change and delete everything in this folder")
+	session.open(sharedFolderTitle)
+	session.expectText("> On your host computer ~/aibox/{name} In the box ~/host-share", "~ stands for your home directory",
+		"Security: Programs in the box can read, change and delete everything in this folder")
 	session.press("ctrl+u")
 	session.typeText("~")
 	session.press("enter")
-	session.expectText("would expose your whole home directory to the box")
+	session.expectText("These values cannot be used:", "would expose your whole home directory to the box")
 
 	session.press("ctrl+u")
 	session.typeText("~/work/{name}")
-	session.press("enter")
+	session.press("down")
+	session.expectText("On your host computer ~/work/{name} > In the box ~/host-share", "the shared folder hides it")
+	session.press("ctrl+u")
+	session.typeText("projects")
+	// Both fields are stored, whichever is highlighted.
+	session.press("up", "enter")
 
-	if session.model.draft.SharedFolder != "~/work/{name}" {
-		t.Errorf("the shared folder is %q", session.model.draft.SharedFolder)
+	draft := session.model.draft
+	if draft.SharedFolder != "~/work/{name}" || draft.SharedFolderName != "projects" {
+		t.Errorf("the shared folder is %q, and %q in the box", draft.SharedFolder, draft.SharedFolderName)
 	}
-	session.expectText("Shared folder /home/anna/work/demo")
+	session.expectText("> Shared folder (host → box) ~/work/demo → ~/projects")
+}
+
+func TestFieldsEditorKeepsEveryValueOnEsc(t *testing.T) {
+	session := start(t, createOptions())
+	session.open(sharedFolderTitle)
+	session.typeText("-changed")
+	session.press("tab")
+	session.typeText("-changed")
+	session.press("esc")
+
+	session.expectText("~/aibox/demo → ~/host-share")
+	if session.model.hasChanges() {
+		t.Error("esc changed the draft")
+	}
+}
+
+func TestFieldsEditorForTheNameOfTheSharedFolderInTheBox(t *testing.T) {
+	for _, test := range []struct{ typed, wantStored, wantShown string }{
+		{"projects", "projects", "~/projects"},
+		{"~/code", "code", "~/code"},
+		// The usual name, typed or left empty, is as if it was never changed.
+		{"host-share", "", "~/host-share"},
+		{"", "", "~/host-share"},
+	} {
+		options := createOptions()
+		options.Draft.SharedFolderName = "earlier"
+		session := start(t, options)
+		session.open(sharedFolderTitle)
+		session.press("down", "ctrl+u")
+		session.typeText("work/webshop")
+		session.press("enter")
+		session.expectText("These values cannot be used:", "use one name without slashes")
+
+		session.press("ctrl+u")
+		session.typeText(test.typed)
+		session.press("enter")
+		if session.model.draft.SharedFolderName != test.wantStored {
+			t.Errorf("typing %q stored %q, want %q", test.typed, session.model.draft.SharedFolderName, test.wantStored)
+		}
+		session.expectText("~/aibox/demo → " + test.wantShown)
+	}
 }
 
 func TestTextEditorRefusesTheSharedFolderOfAnotherBoxAtOnce(t *testing.T) {
@@ -249,7 +297,7 @@ func TestTextEditorRefusesTheSharedFolderOfAnotherBoxAtOnce(t *testing.T) {
 			options.OtherBoxes = []box.Box{{Name: "shop", SharedFolder: "/home/anna/work/shop"}}
 			session := start(t, options)
 
-			session.open("Shared folder")
+			session.open(sharedFolderTitle)
 			for _, overlapping := range []string{"~/work/shop", "~/work/shop/{name}", "~/work"} {
 				session.press("ctrl+u")
 				session.typeText(overlapping)
@@ -430,7 +478,7 @@ func TestListEditorFillsTheWindow(t *testing.T) {
 
 func TestTextFieldFollowsTheWindowWidth(t *testing.T) {
 	session := start(t, createOptions())
-	session.open("Shared folder")
+	session.open(sharedFolderTitle)
 	session.press("ctrl+u")
 	session.typeText(strings.Repeat("long-folder-name/", 10))
 

@@ -32,6 +32,11 @@ var (
 	userNamePattern    = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 	releasePattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9.]{0,19}$`)
 	packageNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]*$`)
+
+	// One folder directly in the home directory, and not a hidden one: those hold
+	// the settings and logins of the programs in the box, which the shared folder
+	// would cover up and write to the host instead.
+	sharedFolderNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 )
 
 // ValidateName checks a box name. The name is used as the hostname of the box,
@@ -105,6 +110,7 @@ func validateCommonSettings(draftOrBox Box) []error {
 	return []error{
 		validateDistribution(draftOrBox.Distribution, draftOrBox.Release),
 		validatePackages(draftOrBox.Packages),
+		validateSharedFolderName(draftOrBox.SharedFolderName),
 		validateDisplay(draftOrBox.Display),
 		validatePortCount(draftOrBox.PortCount),
 		validateMemoryLimit(draftOrBox.MemoryLimitGB),
@@ -147,6 +153,15 @@ func validatePackages(packages []string) error {
 		if !packageNamePattern.MatchString(name) {
 			return fmt.Errorf("%q is not a valid package name", name)
 		}
+	}
+	return nil
+}
+
+func validateSharedFolderName(name string) error {
+	if name != "" && !sharedFolderNamePattern.MatchString(name) {
+		return fmt.Errorf("the name %q for the shared folder in the box is not usable; use one name without "+
+			"slashes, such as %q, made of letters, digits, dots, hyphens and underscores, start with a letter "+
+			"or a digit, and use at most 64 characters", name, DefaultSharedFolderName)
 	}
 	return nil
 }

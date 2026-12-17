@@ -99,7 +99,7 @@ func (app *App) create(options createOptions) error {
 	app.sayWhatTheBoxCanReach(newBox)
 	app.say("\nBox %q is ready.", newBox.Name)
 	app.say("  Enter it with:    aibox enter %s", newBox.Name)
-	app.say("  Shared folder:    %s  (inside the box: ~/host-share)", newBox.SharedFolder)
+	app.say("  Shared folder:    %s  (inside the box: %s)", newBox.SharedFolder, newBox.SharedFolderInBoxForUser())
 	app.say("  Forwarded ports:  %s", describePorts(newBox))
 	if titles := app.agentTitles(newBox); titles != "" {
 		app.say("  AI agents:        %s (installed when the box first starts)", titles)
