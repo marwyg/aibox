@@ -173,6 +173,43 @@ func TestTextEditorForForwardedPorts(t *testing.T) {
 	}
 }
 
+func TestTextEditorForTheMemoryLimit(t *testing.T) {
+	session := start(t, createOptions())
+	session.expectText("Memory limit 15 GB")
+	session.open("Memory limit")
+	session.expectText("Your host computer has 31 GB", "0 means no limit")
+
+	for _, refused := range []struct{ typed, message string }{
+		{"lots", `"lots" is not a whole number`},
+		{"1.5", `"1.5" is not a whole number`},
+		{"-1", "The memory limit must be between 1 and"},
+	} {
+		session.press("ctrl+u")
+		session.typeText(refused.typed)
+		session.press("enter")
+		if session.model.editor == nil {
+			t.Fatalf("the editor accepted %q", refused.typed)
+		}
+		session.expectText(refused.message)
+	}
+
+	session.press("ctrl+u")
+	session.typeText("0")
+	session.press("enter")
+	if session.model.editor != nil || session.model.draft.MemoryLimitGB != 0 {
+		t.Fatalf("0 was not accepted; the limit is %d", session.model.draft.MemoryLimitGB)
+	}
+	session.expectText("Memory limit no limit")
+}
+
+func TestTheMenuSaysWhenPodmanCannotLimitMemory(t *testing.T) {
+	options := createOptions()
+	options.Host.LimitableResources = nil
+	session := start(t, options)
+	session.goTo(box.MemoryLimitSettingTitle)
+	session.expectText("a limit has no effect")
+}
+
 func TestTextEditorForTheSharedFolder(t *testing.T) {
 	session := start(t, createOptions())
 

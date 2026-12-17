@@ -175,7 +175,7 @@ func (app *App) checkSELinux() finding {
 }
 
 func (app *App) checkDefaults() finding {
-	_, defaultsChosen, err := app.Store.LoadDefaults()
+	_, defaultsChosen, err := app.Store.LoadDefaults(app.Host)
 	if err != nil {
 		return finding{levelProblem, "Defaults: cannot be read.", err.Error()}
 	}

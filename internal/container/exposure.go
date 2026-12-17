@@ -121,10 +121,9 @@ func waylandExposure(hostFacts host.Host) string {
 		// clipboard and typed into a window of the host, and KDE did not ask. It
 		// was offered the way to capture the screen as well, but that was not
 		// tried, hence "may".
-		return "This desktop does not keep a box apart from your other programs: programs in the " +
-			"box can read or replace the clipboard at any time, including passwords you copy, and " +
-			"send keystrokes to other programs without KDE asking you; if one of them is a " +
-			"terminal, they can run commands as you. They may be able to capture your screen."
+		return "Programs in the box can read or replace the clipboard at any time, including " +
+			"passwords you copy, and send keystrokes to other programs without KDE asking you; " +
+			"in a terminal, they can run commands as you. They may be able to capture your screen."
 	}
 	// Tried on Hyprland: a box took a picture of both monitors, typed into
 	// another window and saw the clipboard, without a window of its own.
@@ -135,8 +134,8 @@ func waylandExposure(hostFacts host.Host) string {
 
 // GPUExposure says what access to the graphics card means on this host.
 func GPUExposure(hostFacts host.Host) string {
-	exposure := "Programs in the box get direct access to the graphics driver of your host computer. " +
-		"That is a larger attack surface than a box without it."
+	exposure := "Programs in the box get direct access to the graphics driver of your host computer, " +
+		"which is a larger attack surface."
 	if hostFacts.NvidiaDriverLoaded && hostFacts.NvidiaContainerToolkitReady && hostFacts.SELinuxEnforcing {
 		exposure += " " + SELinuxExposure
 	}
@@ -152,7 +151,7 @@ func GPUExposure(hostFacts host.Host) string {
 // a box can take over the screen follows from the rules of the Linux kernel and
 // was not tried, hence "may".
 const nvidiaWindowsExposure = "With windows, the box also gets the NVIDIA devices that control your " +
-	"monitors: programs in it can read their serial numbers and may take over the screen if your " +
+	"monitors: it can read their serial numbers and may take over the screen if your " +
 	"desktop crashes."
 
 // NvidiaWindowsExposure returns what a box with these settings gets in addition,

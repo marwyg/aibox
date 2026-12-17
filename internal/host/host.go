@@ -72,6 +72,11 @@ type Host struct {
 	// SELinuxEnforcing is true when SELinux is enabled and in enforcing mode.
 	SELinuxEnforcing bool
 
+	// MemoryGB is the size of the host's memory in GB (of 1024 MB), rounded, or 0
+	// when it is not known. The kernel keeps a little of the memory for itself, so
+	// a computer sold with 32 GB has 31 here.
+	MemoryGB int
+
 	// LimitableResources are what the user's own programs, and so rootless podman,
 	// may limit, under the kernel's names: "memory", "pids" (processes and their
 	// threads) and "cpu". systemd hands them to every logged-in user. The list is

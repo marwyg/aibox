@@ -24,7 +24,7 @@ func newSetupCommand(app *App) *cobra.Command {
 }
 
 func (app *App) setup() error {
-	defaults, found, err := app.Store.LoadDefaults()
+	defaults, found, err := app.Store.LoadDefaults(app.Host)
 	if err != nil {
 		return err
 	}

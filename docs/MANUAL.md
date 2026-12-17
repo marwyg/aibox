@@ -66,6 +66,10 @@ podman is too old.
   and the same port number. Only these ports are forwarded. A server on any other port, such
   as 3000 or 8080, cannot be reached from your host computer, so start it on one of the box's
   ports. Inside the box, `$AIBOX_PORTS` holds them (for example `20000-20002`).
+- **A memory limit.** Programs in a box can use at most half of your memory, unless you choose
+  another limit. A build that goes wrong then ends in the box and does not freeze your host
+  computer. If a program in a box stops with "Killed" or "out of memory", raise the limit with
+  `aibox edit`. Java reads the limit too: without `-Xmx` it uses a quarter of it.
 - **AI agents, installed for you.** Tick Claude Code, Antigravity CLI or OpenCode in the menu,
   and aibox installs them in the box the first time it starts. They update themselves.
 - **Rebuildable boxes.** The home directory lives in its own volume. Change a box's settings or
@@ -160,7 +164,7 @@ aibox create worker --yes --from no-desktop.toml
 
 The settings are `distribution`, `release`, `systemd`, `packages`, `agents` (the names from
 `agents.toml`, for example `["claude-code"]`), `user`, `display` (`"off"`, `"wayland"`,
-`"wayland+x11"` or `"x11"`), `gpu` and `port_count`. A `name` in the file is used when you give
+`"wayland+x11"` or `"x11"`), `gpu`, `port_count` and `memory_limit_gb` (0 for no limit). A `name` in the file is used when you give
 none on the command line. A file with a setting that aibox does not know, such as a misspelled
 one, is refused, so that a typo never gives you a more open box than you asked for. The shared
 folder and the ports are never taken from the file: every box gets its own.
@@ -380,7 +384,7 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
 - Browsers in a box may need to be started with `--no-sandbox`, because their own sandbox
   cannot be set up inside a container.
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
-  your host computer, running containers inside a box, network restrictions, CPU and memory limits,
+  your host computer, running containers inside a box, network restrictions, CPU limits,
   distributions other than Fedora.
 - aibox has been tested with real containers on four computers only, one with GNOME, one
   with KDE Plasma and two with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;

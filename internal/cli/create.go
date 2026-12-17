@@ -195,7 +195,7 @@ func (app *App) draftForNewBox(options createOptions) (box.Box, error) {
 // asked, so aibox's recommended defaults are used for this one box and nothing is
 // saved.
 func (app *App) loadOrChooseDefaults(skipWizard bool) (box.Box, error) {
-	defaults, found, err := app.Store.LoadDefaults()
+	defaults, found, err := app.Store.LoadDefaults(app.Host)
 	if err != nil {
 		return box.Box{}, err
 	}

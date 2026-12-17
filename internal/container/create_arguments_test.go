@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,6 +30,7 @@ func waylandHost() host.Host {
 		RenderDevices:    []string{"/dev/dri/renderD128"},
 		SELinuxEnforcing: true,
 
+		MemoryGB:           31,
 		LimitableResources: []string{"cpu", "memory", "pids"},
 	}
 }
@@ -93,6 +95,7 @@ func minimalBox(hostFacts host.Host) box.Box {
 	resolvedBox.GPU = false
 	resolvedBox.PortCount = 0
 	resolvedBox.FirstPort = 0
+	resolvedBox.MemoryLimitGB = 0
 	return resolvedBox
 }
 
@@ -135,6 +138,38 @@ func TestProcessesAreLimitedOnlyWherePodmanCan(t *testing.T) {
 	for _, argument := range CreateArguments(openBox(hostFacts), hostFacts) {
 		if strings.HasPrefix(argument, "--pids-limit") {
 			t.Errorf("got %s on a host where podman cannot limit processes", argument)
+		}
+	}
+}
+
+func TestTheMemoryLimitIsGivenToPodman(t *testing.T) {
+	hostFacts := waylandHost()
+	limited := openBox(hostFacts)
+	limited.MemoryLimitGB = 12
+	unlimited := openBox(hostFacts)
+	unlimited.MemoryLimitGB = 0
+	hostThatCannotLimit := waylandHost()
+	hostThatCannotLimit.LimitableResources = nil
+
+	for _, check := range []struct {
+		name string
+		box  box.Box
+		host host.Host
+		want []string
+	}{
+		{"the limit counts for memory and swap together", limited, hostFacts, []string{"--memory=12g", "--memory-swap=12g"}},
+		{"no limit is no flag", unlimited, hostFacts, nil},
+		// Podman refuses to start a container with a limit that it cannot set.
+		{"no flag where podman cannot limit memory", limited, hostThatCannotLimit, nil},
+	} {
+		var got []string
+		for _, argument := range CreateArguments(check.box, check.host) {
+			if strings.HasPrefix(argument, "--memory") {
+				got = append(got, argument)
+			}
+		}
+		if !slices.Equal(got, check.want) {
+			t.Errorf("%s: got %q, want %q", check.name, got, check.want)
 		}
 	}
 }
@@ -486,6 +521,12 @@ func problemWithFlag(flagName, value string, resolvedBox box.Box, hostFacts host
 	case "--tz":
 		if value != "local" {
 			return "the box must use the time zone of the host"
+		}
+		return ""
+
+	case "--memory", "--memory-swap":
+		if value != strconv.Itoa(resolvedBox.MemoryLimitGB)+"g" {
+			return "the box must get the memory limit of its settings, and no swap on top"
 		}
 		return ""
 

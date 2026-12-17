@@ -21,6 +21,10 @@ const (
 	HighestAllowedPort = 65535
 )
 
+// MaximumMemoryLimitGB is far more memory than any host has. It only keeps numbers
+// out that podman could not read.
+const MaximumMemoryLimitGB = 100_000
+
 // Names end up as hostnames, podman object names, user names and words in shell
 // commands inside the Containerfile. These patterns keep them safe for all of that.
 var (
@@ -103,6 +107,7 @@ func validateCommonSettings(draftOrBox Box) []error {
 		validatePackages(draftOrBox.Packages),
 		validateDisplay(draftOrBox.Display),
 		validatePortCount(draftOrBox.PortCount),
+		validateMemoryLimit(draftOrBox.MemoryLimitGB),
 	}
 }
 
@@ -157,6 +162,13 @@ func validateDisplay(display Display) error {
 func validatePortCount(count int) error {
 	if count < 0 || count > MaximumPortCount {
 		return fmt.Errorf("the number of forwarded ports must be between 0 and %d", MaximumPortCount)
+	}
+	return nil
+}
+
+func validateMemoryLimit(limitGB int) error {
+	if limitGB < 0 || limitGB > MaximumMemoryLimitGB {
+		return fmt.Errorf("the memory limit must be between 1 and %d GB, or 0 for no limit", MaximumMemoryLimitGB)
 	}
 	return nil
 }

@@ -22,6 +22,12 @@ func TestWarnings(t *testing.T) {
 	hostWithoutToolkit := nvidiaHost()
 	hostWithoutToolkit.NvidiaContainerToolkitReady = false
 
+	hostWithoutMemoryLimits := waylandHost()
+	hostWithoutMemoryLimits.LimitableResources = []string{"pids"}
+
+	noDesktopButLimits := hostWithoutDesktop()
+	noDesktopButLimits.LimitableResources = []string{"memory", "pids"}
+
 	// Each case lists, per expected warning, a few words that warning must contain.
 	cases := []struct {
 		name     string
@@ -35,6 +41,12 @@ func TestWarnings(t *testing.T) {
 			host: waylandHost(),
 		},
 		{
+			name:     "explains a memory limit that podman cannot set",
+			box:      openBox(waylandHost()),
+			host:     hostWithoutMemoryLimits,
+			warnings: [][]string{{"cannot limit memory", `set "Memory limit" to 0`}},
+		},
+		{
 			name: "says nothing about a host without desktop when the box wants no display and no GPU",
 			box:  minimalBox(waylandHost()),
 			host: hostWithoutDesktop(),
@@ -42,7 +54,7 @@ func TestWarnings(t *testing.T) {
 		{
 			name: "explains a missing Wayland socket and a missing GPU",
 			box:  openBox(waylandHost()),
-			host: hostWithoutDesktop(),
+			host: noDesktopButLimits,
 			warnings: [][]string{
 				{"Wayland", "no Wayland socket", "desktop", "rebuild"},
 				{"graphics card", "no graphics card was found on your host computer", "turn the graphics card setting off"},
@@ -59,7 +71,7 @@ func TestWarnings(t *testing.T) {
 		{
 			name: "explains both missing sockets for wayland+x11",
 			box:  waylandAndX11Box,
-			host: hostWithoutDesktop(),
+			host: noDesktopButLimits,
 			warnings: [][]string{
 				{"no Wayland socket"},
 				{"no X11 socket"},

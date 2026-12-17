@@ -172,7 +172,7 @@ func TestDeleteBoxRemovesEveryFileOfThatBoxAndNothingElse(t *testing.T) {
 	if _, err := os.Stat(store.ContainerfilePath("webshop-2")); err != nil {
 		t.Errorf("the Containerfile of the other box was removed: %v", err)
 	}
-	if _, found, err := store.LoadDefaults(); err != nil || !found {
+	if _, found, err := store.LoadDefaults(testHost()); err != nil || !found {
 		t.Errorf("the defaults were removed: found=%v, err=%v", found, err)
 	}
 }
@@ -197,7 +197,7 @@ func TestDeleteBoxWithANameThatIsNotABoxNameDeletesNothing(t *testing.T) {
 	if !store.BoxExists("webshop") {
 		t.Error("the box was deleted")
 	}
-	if _, found, _ := store.LoadDefaults(); !found {
+	if _, found, _ := store.LoadDefaults(testHost()); !found {
 		t.Error("the defaults were deleted")
 	}
 }
@@ -284,7 +284,7 @@ func TestReadSettingsFileThatWasWrittenByHand(t *testing.T) {
 func TestDefaultsRoundTrip(t *testing.T) {
 	store := temporaryStore(t)
 
-	_, found, err := store.LoadDefaults()
+	_, found, err := store.LoadDefaults(testHost())
 	if err != nil || found {
 		t.Fatalf("before setup: found=%v, err=%v", found, err)
 	}
@@ -293,7 +293,7 @@ func TestDefaultsRoundTrip(t *testing.T) {
 	if err := store.SaveDefaults(saved); err != nil {
 		t.Fatal(err)
 	}
-	loaded, found, err := store.LoadDefaults()
+	loaded, found, err := store.LoadDefaults(testHost())
 
 	if err != nil || !found || !reflect.DeepEqual(loaded, saved) {
 		t.Errorf("found=%v, err=%v\n got %+v\nwant %+v", found, err, loaded, saved)
@@ -309,6 +309,44 @@ func TestDefaultsRoundTrip(t *testing.T) {
 		if strings.Contains(string(written), setting) {
 			t.Errorf("defaults.toml contains %q:\n%s", setting, written)
 		}
+	}
+}
+
+func TestDefaultsFromBeforeTheMemoryLimitGetTheRecommendedOne(t *testing.T) {
+	hostFacts := testHost()
+	hostFacts.MemoryGB, hostFacts.LimitableResources = 16, []string{"memory"}
+
+	for _, test := range []struct {
+		name string
+		file string
+		want int
+	}{
+		{"a file that does not mention the limit", "gpu = true\n", 8},
+		{"a user who chose no limit", "memory_limit_gb = 0\n", 0},
+		{"a user who chose a limit", "memory_limit_gb = 5\n", 5},
+	} {
+		store := temporaryStore(t)
+		if err := os.MkdirAll(filepath.Dir(store.DefaultsPath()), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(store.DefaultsPath(), []byte(test.file), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		defaults, _, err := store.LoadDefaults(hostFacts)
+		if err != nil || defaults.MemoryLimitGB != test.want {
+			t.Errorf("%s: got %d GB and error %v, want %d GB", test.name, defaults.MemoryLimitGB, err, test.want)
+		}
+	}
+
+	// "No limit" must be written down, or it would be forgotten by the next load.
+	store := temporaryStore(t)
+	chosen := openDefaults(hostFacts)
+	chosen.MemoryLimitGB = 0
+	if err := store.SaveDefaults(chosen); err != nil {
+		t.Fatal(err)
+	}
+	if loaded, _, err := store.LoadDefaults(hostFacts); err != nil || loaded.MemoryLimitGB != 0 {
+		t.Errorf("after saving no limit: got %d GB and error %v", loaded.MemoryLimitGB, err)
 	}
 }
 

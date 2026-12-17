@@ -118,6 +118,24 @@ func TestRecommendedDefaultsOpenNothing(t *testing.T) {
 	}
 }
 
+func TestRecommendedMemoryLimitIsHalfOfTheMemory(t *testing.T) {
+	canLimit := []string{"memory", "pids"}
+	for _, test := range []struct {
+		name string
+		host host.Host
+		want int
+	}{
+		{"half", host.Host{MemoryGB: 31, LimitableResources: canLimit}, 15},
+		{"never 0, which would mean no limit", host.Host{MemoryGB: 1, LimitableResources: canLimit}, 1},
+		{"no limit when the size is not known", host.Host{LimitableResources: canLimit}, 0},
+		{"no limit where podman cannot set one", host.Host{MemoryGB: 31}, 0},
+	} {
+		if got := RecommendedDefaults(test.host).MemoryLimitGB; got != test.want {
+			t.Errorf("%s: got %d GB, want %d GB", test.name, got, test.want)
+		}
+	}
+}
+
 func TestResolve(t *testing.T) {
 	draft := Box{Name: "webshop", User: "", SharedFolder: "~/aibox/{name}"}
 
@@ -201,6 +219,8 @@ func TestValidateRefusesBadSettings(t *testing.T) {
 		{"an unknown display value", func(resolvedBox *Box) { resolvedBox.Display = "hologram" }, `"Open windows on your desktop" has the unknown value "hologram"`},
 		{"too many ports", func(resolvedBox *Box) { resolvedBox.PortCount = MaximumPortCount + 1 }, "number of forwarded ports"},
 		{"a negative port count", func(resolvedBox *Box) { resolvedBox.PortCount = -1 }, "number of forwarded ports"},
+		{"a negative memory limit", func(resolvedBox *Box) { resolvedBox.MemoryLimitGB = -1 }, "memory limit must be"},
+		{"an absurd memory limit", func(resolvedBox *Box) { resolvedBox.MemoryLimitGB = MaximumMemoryLimitGB + 1 }, "memory limit must be"},
 		{"ports below 1024", func(resolvedBox *Box) { resolvedBox.FirstPort = 80 }, "forwarded ports"},
 		{"ports beyond 65535", func(resolvedBox *Box) { resolvedBox.FirstPort = 65534 }, "forwarded ports"},
 		{"root as the box user", func(resolvedBox *Box) { resolvedBox.User = "root" }, "root"},

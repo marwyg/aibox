@@ -68,5 +68,13 @@ func Warnings(resolvedBox box.Box, hostFacts host.Host) []string {
 				"Then rebuild the box. aibox never runs sudo itself.")
 	}
 
+	if resolvedBox.MemoryLimitGB > 0 && !hostFacts.CanLimit("memory") {
+		warnings = append(warnings,
+			"This box has a memory limit, but podman cannot limit memory on your host computer, "+
+				"because systemd does not allow it for your user. "+
+				"Programs in the box can use all the memory there is. "+
+				"To stop seeing this note, set \""+box.MemoryLimitSettingTitle+"\" to 0.")
+	}
+
 	return warnings
 }

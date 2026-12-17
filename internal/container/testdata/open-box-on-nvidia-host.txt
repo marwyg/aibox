@@ -2,7 +2,7 @@
 --hostname=demo
 --tz=local
 --label=aibox=true
---label=aibox.settings=fa47929de41aea8a
+--label=aibox.settings=c08df227f58465f5
 --network=pasta:--host-lo-to-ns-lo
 --pid=private
 --ipc=private
@@ -10,6 +10,8 @@
 --cgroupns=private
 --env-host=false
 --pids-limit=16384
+--memory=15g
+--memory-swap=15g
 --userns=keep-id
 --user=0:0
 --systemd=always

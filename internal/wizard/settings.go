@@ -235,8 +235,8 @@ func allSettings(catalog agents.Catalog) []setting {
 		},
 		{
 			title: "Shared folder",
-			description: "This folder on your host computer appears as ~/host-share inside the box, for " +
-				"exchanging files. You can write ~ for your home directory and " + box.NamePlaceholder +
+			description: "This folder on your host computer appears as ~/host-share inside the box. " +
+				"~ stands for your home directory, " + box.NamePlaceholder +
 				" for the name of the box.",
 			securityNote: container.SharedFolderExposure,
 			hostNote: func(hostFacts host.Host) string {
@@ -304,6 +304,23 @@ func allSettings(catalog agents.Catalog) []setting {
 					draft.FirstPort = 0
 				}
 				draft.PortCount = count
+				return nil
+			},
+		},
+		{
+			title: box.MemoryLimitSettingTitle,
+			description: "How many GB of memory the programs in the box can use together; 0 means no " +
+				"limit. If they need more, Linux stops one of them, so that a runaway program does " +
+				"not freeze your host computer.",
+			hostNote:     memoryNote,
+			menuValue:    memoryLimitValue,
+			editableText: func(draft box.Box) string { return strconv.Itoa(draft.MemoryLimitGB) },
+			storeText: func(draft *box.Box, text string) error {
+				limitGB, err := strconv.Atoi(text)
+				if err != nil {
+					return fmt.Errorf("%q is not a whole number; enter the limit in GB, or 0 for no limit", text)
+				}
+				draft.MemoryLimitGB = limitGB
 				return nil
 			},
 		},
@@ -435,6 +452,25 @@ func forwardedPortsValue(draft box.Box, _ host.Host) string {
 		return portRange
 	}
 	return counted(draft.PortCount, "port") + " (chosen when the box is built)"
+}
+
+func memoryLimitValue(draft box.Box, _ host.Host) string {
+	if draft.MemoryLimitGB == 0 {
+		return "no limit"
+	}
+	return strconv.Itoa(draft.MemoryLimitGB) + " GB"
+}
+
+// memoryNote helps to choose a limit: it says how much memory there is to share.
+func memoryNote(hostFacts host.Host) string {
+	switch {
+	case !hostFacts.CanLimit("memory"):
+		return "Podman cannot limit memory on your host computer, so a limit has no effect."
+	case hostFacts.MemoryGB == 0:
+		return ""
+	}
+	return fmt.Sprintf("Your host computer has %d GB. aibox recommends half of it; each box has its own limit.",
+		hostFacts.MemoryGB)
 }
 
 // followedBy adds a sentence to a text, with a space between them. An empty

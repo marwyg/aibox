@@ -66,6 +66,11 @@ type Box struct {
 	// free ports, which happens when the box is created.
 	PortCount int `toml:"port_count"`
 	FirstPort int `toml:"first_port,omitzero"`
+
+	// MemoryLimitGB is how much memory, in GB, the programs in the box can use
+	// together. 0 means no limit, which is also what a box has whose file was
+	// written before this setting existed.
+	MemoryLimitGB int `toml:"memory_limit_gb"`
 }
 
 // Display says how programs in the box may reach the host's display server.
@@ -118,6 +123,9 @@ const NvidiaCardLabel = "aibox.nvidia-card"
 // DisplaySettingTitle is what the settings menu calls the Display setting.
 // Messages that mention the setting use this name, so that the user finds it.
 const DisplaySettingTitle = "Open windows on your desktop"
+
+// MemoryLimitSettingTitle is what the settings menu calls the MemoryLimitGB setting.
+const MemoryLimitSettingTitle = "Memory limit"
 
 // ContainerName is the name of the box's podman container.
 func (box Box) ContainerName() string {
@@ -189,8 +197,8 @@ func (box Box) Features() distro.Features {
 // the most closed box aibox can make, which is what a user expects of a program
 // whose promise is isolation, and all that an agent in a terminal needs. Whoever
 // wants more switches it on in the menu, where each setting says what it opens.
-// The host therefore no longer changes what is recommended.
-func RecommendedDefaults(host.Host) Box {
+// Only the memory limit depends on the host.
+func RecommendedDefaults(hostFacts host.Host) Box {
 	distribution := distro.Default()
 
 	return Box{
@@ -206,7 +214,21 @@ func RecommendedDefaults(host.Host) Box {
 		Display:      DisplayOff,
 		GPU:          false,
 		PortCount:    0,
+
+		MemoryLimitGB: RecommendedMemoryLimitGB(hostFacts),
 	}
+}
+
+// RecommendedMemoryLimitGB returns half of the host's memory. A host that runs out
+// of memory hardly reacts any more, and an agent can cause that by accident, for
+// example with a build that runs too many compilers. The other half is for the
+// desktop and the browser. It returns 0, no limit, when the size of the memory is
+// not known or podman cannot limit it.
+func RecommendedMemoryLimitGB(hostFacts host.Host) int {
+	if hostFacts.MemoryGB == 0 || !hostFacts.CanLimit("memory") {
+		return 0
+	}
+	return max(1, hostFacts.MemoryGB/2)
 }
 
 // Resolve turns a draft into a real box by filling in everything that depends on

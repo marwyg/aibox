@@ -99,6 +99,8 @@ settings_file="$(mktemp)"
 	echo "display = \"${test_display}\""
 	echo "gpu = ${test_gpu}"
 	echo "port_count = 3"
+	# Small, so that the check that goes beyond it does not take long.
+	echo "memory_limit_gb = 4"
 } > "$settings_file"
 create_options=(--yes --from "$settings_file")
 
@@ -207,6 +209,20 @@ try:
 finally:
     finish.set()
 '"
+
+check "the box has the memory limit of its settings" test "$(podman exec "$container" cat /sys/fs/cgroup/memory.max)" = "$((4 * 1024 * 1024 * 1024))"
+check "the box gets no swap on top of it" test "$(podman exec "$container" cat /sys/fs/cgroup/memory.swap.max)" = "0"
+# The program asks for 5 GB in small steps and must be ended by the kernel
+# (status 137) before it has them. The box itself must keep running.
+in_box "python3 -c '
+blocks = [bytearray(b\"x\") * (64 * 1024 * 1024) for _ in range(80)]
+'" >/dev/null 2>&1
+status=$?
+if [ "$status" -eq 137 ] && in_box true; then
+	pass "a program that needs more memory than the limit is stopped, and the box keeps running"
+else
+	fail "a program that needs more memory than the limit is stopped, and the box keeps running" "status: ${status}"
+fi
 
 echo
 echo "== Forwarded ports"

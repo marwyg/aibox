@@ -252,7 +252,7 @@ func TestGraphicsCardNotesAreShownInTheWizard(t *testing.T) {
 // desktops (see TestTheMainMenuFitsInto24Lines).
 func TestTheMenuSaysWhenTheNvidiaCardComesWithItsMonitorDevices(t *testing.T) {
 	const sentence = "With windows, the box also gets the NVIDIA devices that control your monitors: " +
-		"programs in it can read their serial numbers and may take over the screen if your desktop crashes."
+		"it can read their serial numbers and may take over the screen if your desktop crashes."
 
 	cases := []struct {
 		name         string

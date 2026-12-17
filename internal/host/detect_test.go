@@ -47,6 +47,16 @@ func TestDetectFrom(t *testing.T) {
 			want: Host{},
 		},
 		{
+			name:  "rounds the size of the memory",
+			files: map[string]string{"/proc/meminfo": "MemTotal:       32315408 kB\nMemFree:          776000 kB\n"},
+			want:  Host{MemoryGB: 31},
+		},
+		{
+			name:  "does not guess the size of the memory",
+			files: map[string]string{"/proc/meminfo": "MemTotal: much\n"},
+			want:  Host{},
+		},
+		{
 			name: "finds what systemd lets the user limit",
 			files: map[string]string{
 				"/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/cgroup.controllers": "cpu memory pids\n",

@@ -89,6 +89,18 @@ func CreateArguments(resolvedBox box.Box, hostFacts host.Host) []string {
 		arguments = append(arguments, "--pids-limit="+strconv.Itoa(processLimit))
 	}
 
+	if resolvedBox.MemoryLimitGB > 0 && hostFacts.CanLimit("memory") {
+		memoryLimit := strconv.Itoa(resolvedBox.MemoryLimitGB) + "g"
+		// When the programs in the box need more than this together, the kernel ends
+		// one of them, instead of the whole host running out of memory.
+		arguments = append(arguments, "--memory="+memoryLimit)
+
+		// This is the limit for memory and swap together, so the same number means no
+		// swap. Podman would allow as much swap again, and a box that fills the swap
+		// slows the host down as much as one that fills the memory.
+		arguments = append(arguments, "--memory-swap="+memoryLimit)
+	}
+
 	// The box user gets the same numeric id as the user on the host, so files in the
 	// shared folder belong to the user on both sides. Root in the box becomes an
 	// unprivileged sub-id on the host.

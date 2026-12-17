@@ -250,7 +250,7 @@ func TestFirstCreateAsksForDefaultsAndThenForTheBox(t *testing.T) {
 	if len(test.wizardModes) != 2 || test.wizardModes[0] != wizard.ModeSetup || test.wizardModes[1] != wizard.ModeCreate {
 		t.Errorf("the menu was shown in modes %v, want setup then create", test.wizardModes)
 	}
-	if _, found, _ := test.Store.LoadDefaults(); !found {
+	if _, found, _ := test.Store.LoadDefaults(test.Host); !found {
 		t.Error("the chosen defaults were not saved")
 	}
 	if !test.Store.BoxExists("webshop") {
@@ -503,7 +503,7 @@ func TestFirstCreateWithoutChoosingDefaultsCreatesNothing(t *testing.T) {
 	if len(test.wizardModes) != 1 || test.wizardModes[0] != wizard.ModeSetup {
 		t.Errorf("the menu was shown in modes %v, want only setup", test.wizardModes)
 	}
-	if _, found, _ := test.Store.LoadDefaults(); found {
+	if _, found, _ := test.Store.LoadDefaults(test.Host); found {
 		t.Error("defaults were saved although the user cancelled")
 	}
 	if test.Store.BoxExists("webshop") || len(test.podman.Calls) != 0 {
@@ -560,7 +560,7 @@ func TestCreateFillsInTheDefaultsWithoutChangingThem(t *testing.T) {
 	assertContains(t, container, "--volume="+wantSharedFolder+":/home/dev/host-share:Z")
 
 	// The defaults stay a draft for the next box: no name, no ports, and the placeholder.
-	saved, _, err := test.Store.LoadDefaults()
+	saved, _, err := test.Store.LoadDefaults(test.Host)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1737,7 +1737,7 @@ func TestSetupSavesTheChosenDefaults(t *testing.T) {
 
 	test.mustRun(t, "setup")
 
-	defaults, found, _ := test.Store.LoadDefaults()
+	defaults, found, _ := test.Store.LoadDefaults(test.Host)
 	if !found || defaults.PortCount != 1 {
 		t.Errorf("found=%v, defaults=%+v", found, defaults)
 	}

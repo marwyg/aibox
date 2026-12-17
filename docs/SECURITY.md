@@ -209,11 +209,13 @@ removing those from your host computer needs `podman unshare rm`.
 ## Not protected against
 
 - Kernel vulnerabilities. All containers share the kernel of your host computer.
-- Resource exhaustion. A program in the box can use all CPU, memory and disk space that your
-  user may use. Only the number of processes is limited: a box can have 16384 at once, counting
-  every thread, so that a program that starts itself over and over does not block your host
-  computer. (Podman's own limit of 2048 is too low for large builds.) Where systemd does not let
-  your user set limits, aibox leaves it out.
+- Resource exhaustion. A program in the box can use all CPU time and disk space that your user
+  may use. Memory is limited when the box has a memory limit, which aibox recommends: half of the
+  memory of your host computer. Every box has a limit of its own, so several busy boxes can still
+  use all of it together. The number of processes is limited too: a box can have 16384 at once,
+  counting every thread, so that a program that starts itself over and over does not block your
+  host computer. (Podman's own limit of 2048 is too low for large builds.) Where systemd does not
+  let your user set limits, aibox leaves both out; it warns you if the box has a memory limit.
 - A program in the box that changes the shell prompt. The `(aibox)` mark in the prompt helps
   you, but a program in the box can change it or imitate the prompt of your host computer.
 - Mistakes on your side, such as running files from the shared folder on your host computer,

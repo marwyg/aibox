@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/marwyg/aibox/internal/host"
 )
 
 // Store reads and writes aibox's files on the host:
@@ -104,7 +106,12 @@ func (store Store) SaveDefaults(defaults Box) error {
 
 // LoadDefaults reads the user's defaults. found is false when the user has not
 // run the setup yet.
-func (store Store) LoadDefaults() (defaults Box, found bool, err error) {
+//
+// Defaults that were saved before the memory limit existed do not mention it. The
+// user never decided against a limit, so they get the recommended one. Someone who
+// chose "no limit" has a 0 in the file.
+func (store Store) LoadDefaults(hostFacts host.Host) (defaults Box, found bool, err error) {
+	defaults.MemoryLimitGB = RecommendedMemoryLimitGB(hostFacts)
 	_, err = toml.DecodeFile(store.DefaultsPath(), &defaults)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Box{}, false, nil

@@ -145,6 +145,9 @@ func waylandHost() host.Host {
 		X11Socket:     "/tmp/.X11-unix/X0",
 		X11Display:    ":0",
 		RenderDevices: []string{"/dev/dri/renderD128"},
+
+		MemoryGB:           31,
+		LimitableResources: []string{"cpu", "memory", "pids"},
 	}
 }
 

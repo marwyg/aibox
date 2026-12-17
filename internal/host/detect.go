@@ -58,6 +58,7 @@ func detectFrom(currentUser *user.User, getenv func(name string) string, filesys
 
 		SELinuxEnforcing: isSELinuxEnforcing(filesystemRoot),
 
+		MemoryGB:           findMemoryGB(filesystemRoot),
 		LimitableResources: findLimitableResources(userID, filesystemRoot),
 	}, nil
 }
@@ -288,6 +289,28 @@ func isSELinuxEnforcing(filesystemRoot string) bool {
 		return false
 	}
 	return strings.TrimSpace(string(mode)) == "1"
+}
+
+// findMemoryGB returns the size of the memory in GB, rounded, or 0 when it cannot
+// be found out. The kernel reports it in a line such as "MemTotal:  32315408 kB".
+func findMemoryGB(filesystemRoot string) int {
+	content, err := os.ReadFile(filepath.Join(filesystemRoot, "/proc/meminfo"))
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(content), "\n") {
+		words := strings.Fields(line)
+		if len(words) < 2 || words[0] != "MemTotal:" {
+			continue
+		}
+		kilobytes, err := strconv.Atoi(words[1])
+		if err != nil {
+			return 0
+		}
+		const kilobytesPerGB = 1024 * 1024
+		return (kilobytes + kilobytesPerGB/2) / kilobytesPerGB
+	}
+	return 0
 }
 
 // findLimitableResources returns what the user may limit. Limits are the work of
