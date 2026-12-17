@@ -454,11 +454,16 @@ func forwardedPortsValue(draft box.Box, _ host.Host) string {
 	return counted(draft.PortCount, "port") + " (chosen when the box is built)"
 }
 
-func memoryLimitValue(draft box.Box, _ host.Host) string {
+func memoryLimitValue(draft box.Box, hostFacts host.Host) string {
 	if draft.MemoryLimitGB == 0 {
 		return "no limit"
 	}
-	return strconv.Itoa(draft.MemoryLimitGB) + " GB"
+	value := strconv.Itoa(draft.MemoryLimitGB) + " GB"
+	if container.MemoryLimitIsTooHigh(draft, hostFacts) {
+		// Most likely a typing mistake, such as an 8 typed behind the 15 that was there.
+		value += fmt.Sprintf(" (your host computer has %d GB)", hostFacts.MemoryGB)
+	}
+	return value
 }
 
 // memoryNote helps to choose a limit: it says how much memory there is to share.

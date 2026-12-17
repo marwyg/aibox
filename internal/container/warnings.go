@@ -1,6 +1,8 @@
 package container
 
 import (
+	"fmt"
+
 	"github.com/marwyg/aibox/internal/box"
 	"github.com/marwyg/aibox/internal/host"
 )
@@ -68,6 +70,13 @@ func Warnings(resolvedBox box.Box, hostFacts host.Host) []string {
 				"Then rebuild the box. aibox never runs sudo itself.")
 	}
 
+	if MemoryLimitIsTooHigh(resolvedBox, hostFacts) {
+		warnings = append(warnings, fmt.Sprintf(
+			"The memory limit of this box is %d GB, but your host computer has %d GB, so the limit has no effect. "+
+				"Choose a lower number for \"%s\", or 0 for no limit.",
+			resolvedBox.MemoryLimitGB, hostFacts.MemoryGB, box.MemoryLimitSettingTitle))
+	}
+
 	if resolvedBox.MemoryLimitGB > 0 && !hostFacts.CanLimit("memory") {
 		warnings = append(warnings,
 			"This box has a memory limit, but podman cannot limit memory on your host computer, "+
@@ -77,4 +86,11 @@ func Warnings(resolvedBox box.Box, hostFacts host.Host) []string {
 	}
 
 	return warnings
+}
+
+// MemoryLimitIsTooHigh reports whether the memory limit of a box is more than the
+// host has, so that it never takes effect. It is not an error: the settings may
+// come from a computer with more memory, and the box works.
+func MemoryLimitIsTooHigh(draftOrBox box.Box, hostFacts host.Host) bool {
+	return hostFacts.MemoryGB > 0 && draftOrBox.MemoryLimitGB > hostFacts.MemoryGB
 }

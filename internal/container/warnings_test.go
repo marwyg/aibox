@@ -25,6 +25,11 @@ func TestWarnings(t *testing.T) {
 	hostWithoutMemoryLimits := waylandHost()
 	hostWithoutMemoryLimits.LimitableResources = []string{"pids"}
 
+	boxWithTooHighLimit := openBox(waylandHost())
+	boxWithTooHighLimit.MemoryLimitGB = 158
+	boxWithAllMemory := openBox(waylandHost())
+	boxWithAllMemory.MemoryLimitGB = waylandHost().MemoryGB
+
 	noDesktopButLimits := hostWithoutDesktop()
 	noDesktopButLimits.LimitableResources = []string{"memory", "pids"}
 
@@ -45,6 +50,17 @@ func TestWarnings(t *testing.T) {
 			box:      openBox(waylandHost()),
 			host:     hostWithoutMemoryLimits,
 			warnings: [][]string{{"cannot limit memory", `set "Memory limit" to 0`}},
+		},
+		{
+			name:     "explains a memory limit that is more than the host has",
+			box:      boxWithTooHighLimit,
+			host:     waylandHost(),
+			warnings: [][]string{{"158 GB", "your host computer has 31 GB", "no effect"}},
+		},
+		{
+			name: "says nothing about a memory limit of everything the host has",
+			box:  boxWithAllMemory,
+			host: waylandHost(),
 		},
 		{
 			name: "says nothing about a host without desktop when the box wants no display and no GPU",

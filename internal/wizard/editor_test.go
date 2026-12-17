@@ -202,6 +202,15 @@ func TestTextEditorForTheMemoryLimit(t *testing.T) {
 	session.expectText("Memory limit no limit")
 }
 
+// The editor opens with the limit that is set, so typing an 8 behind 15 gives 158.
+func TestTheMenuSaysWhenTheMemoryLimitIsMoreThanTheHostHas(t *testing.T) {
+	session := start(t, createOptions())
+	session.open(box.MemoryLimitSettingTitle)
+	session.typeText("8")
+	session.press("enter")
+	session.expectText("Memory limit 158 GB (your host computer has 31 GB)")
+}
+
 func TestTheMenuSaysWhenPodmanCannotLimitMemory(t *testing.T) {
 	options := createOptions()
 	options.Host.LimitableResources = nil
