@@ -15,7 +15,7 @@ func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {
 	hostFacts := waylandHost()
 	draft := openDefaults(hostFacts)
 
-	for _, checked := range allSettings(agents.Builtin()) {
+	for _, checked := range withParts(allSettings(agents.Builtin())) {
 		t.Run(checked.title, func(t *testing.T) {
 			if checked.title == "" || checked.description == "" {
 				t.Error("the title or the description is missing")
@@ -33,14 +33,15 @@ func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {
 					t.Errorf("the field %q is incomplete", field.label)
 				}
 			}
+			hasParts := len(checked.parts) > 0 && checked.menuValue != nil
 			ways := 0
-			for _, has := range []bool{hasChoices, hasToggles, hasText, hasFields} {
+			for _, has := range []bool{hasChoices, hasToggles, hasText, hasFields, hasParts} {
 				if has {
 					ways++
 				}
 			}
 			if ways != 1 {
-				t.Fatal("a setting must be edited in exactly one way: by choices, by ticking, by text or by several texts")
+				t.Fatal("a setting must be edited in exactly one way: by choices, by ticking, by text, by several texts or in a submenu")
 			}
 			if checked.multiline && checked.defaultText == nil {
 				t.Error("a list needs a default to reset to")
@@ -174,6 +175,7 @@ func TestDisplayChoicesOnAHeadlessHostInTheWizard(t *testing.T) {
 	options.Host = headlessHost()
 	options.Draft = openDefaults(options.Host)
 	session := start(t, options)
+	session.goTo(box.DisplaySettingTitle)
 	session.expectText("Open windows on your desktop No")
 
 	session.open("Open windows on your desktop")
@@ -373,6 +375,8 @@ func TestAnUnknownDistributionStaysVisible(t *testing.T) {
 	options := createOptions()
 	options.Draft.Distribution = "plan9"
 	session := start(t, options)
+	session.expectText("System plan9 latest")
+	session.goTo("Distribution")
 	session.expectText("Distribution plan9")
 
 	session.open("Distribution")
@@ -406,10 +410,20 @@ func TestChangingThePortCountForgetsThePickedPorts(t *testing.T) {
 	}
 }
 
+// withParts returns the settings, each submenu followed by the settings in it.
+func withParts(settings []setting) []setting {
+	var all []setting
+	for _, listed := range settings {
+		all = append(all, listed)
+		all = append(all, withParts(listed.parts)...)
+	}
+	return all
+}
+
 // findSetting returns the setting with the given title.
 func findSetting(t *testing.T, title string) setting {
 	t.Helper()
-	for _, candidate := range allSettings(agents.Builtin()) {
+	for _, candidate := range withParts(allSettings(agents.Builtin())) {
 		if candidate.title == title {
 			return candidate
 		}

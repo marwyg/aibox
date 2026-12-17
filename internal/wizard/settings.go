@@ -19,7 +19,8 @@ import (
 // A setting is edited in one of three ways, and it fills in the fields for that
 // way: by choosing from a list (choices), by ticking items in a list (menuValue,
 // toggles and storeTicked), by typing text (menuValue, editableText and
-// storeText), or by typing several texts (menuValue and fields).
+// storeText), or by typing several texts (menuValue and fields). A setting with
+// parts is not edited itself: it opens a submenu with other settings.
 type setting struct {
 	title string
 
@@ -73,6 +74,10 @@ type setting struct {
 	// fields are the parts of a setting that consists of several short texts, such
 	// as the two names of the shared folder.
 	fields []textField
+
+	// parts are the settings of a submenu. menuValue then sums up their values, so
+	// that the main menu still shows everything that makes the box less isolated.
+	parts []setting
 
 	// toggles returns the items of a setting that is edited by ticking any number
 	// of them, such as the AI agents. storeTicked stores the IDs of the items that
@@ -135,8 +140,9 @@ type choice struct {
 const agentsSecurityNote = "aibox downloads each installer from its maker and runs it " +
 	"inside the box. An agent can read and change everything the box can reach, including the shared folder."
 
-// allSettings returns every setting in the order of the main menu. The AI agents
-// on offer come from catalog.
+// allSettings returns every setting in the order of the main menu, which goes from
+// the inside of the box to the outside: what the box is, what works in it, what it
+// can reach, and how much it may use. The AI agents on offer come from catalog.
 func allSettings(catalog agents.Catalog) []setting {
 	return []setting{
 		{
@@ -158,62 +164,11 @@ func allSettings(catalog agents.Catalog) []setting {
 			},
 		},
 		{
-			title: "Distribution",
-			description: "The Linux distribution the box is built from. It decides which package " +
-				"manager and which package names are used inside the box. Choosing another " +
-				"distribution resets the release and the package list to its defaults.",
-			choices: distributionChoices,
-		},
-		{
-			title: "Release",
-			description: "The version of the distribution: \"latest\", or the number of a release. " +
-				"\"latest\" stands for the newest release available when the box is built, which can be " +
-				"newer than the release on your host computer.",
-			menuValue:    func(draft box.Box, _ host.Host) string { return draft.Release },
-			editableText: func(draft box.Box) string { return draft.Release },
-			storeText: func(draft *box.Box, text string) error {
-				draft.Release = text
-				return nil
-			},
-		},
-		{
-			title: "systemd",
-			description: "With systemd the box boots like a normal Linux installation and services " +
-				"can be managed with systemctl. Without it the box starts faster and is simpler.",
-			choices: func(draft box.Box, _ host.Host) []choice {
-				return []choice{
-					{
-						label:       "Yes",
-						description: "The box boots systemd. Services such as a database can be started and enabled with systemctl.",
-						current:     draft.Systemd,
-						choose:      func(draft *box.Box) { draft.Systemd = true },
-					},
-					{
-						label:       "No",
-						description: "No service manager runs in the box. Programs that should keep running are started by hand.",
-						current:     !draft.Systemd,
-						choose:      func(draft *box.Box) { draft.Systemd = false },
-					},
-				}
-			},
-		},
-		{
-			title: "Packages",
-			description: "The packages that are installed when the box is built, one per line, with " +
-				"the names used by the chosen distribution. Packages you install by hand inside " +
-				"the box are gone after a rebuild; the packages listed here are installed again.",
-			menuValue: func(draft box.Box, _ host.Host) string {
-				return counted(len(draft.Packages), "package")
-			},
-			editableText: func(draft box.Box) string { return strings.Join(draft.Packages, "\n") },
-			storeText: func(draft *box.Box, text string) error {
-				// Fields splits at spaces and line breaks alike, so a pasted
-				// "git make gcc" works as well as one name per line.
-				draft.Packages = strings.Fields(text)
-				return nil
-			},
-			multiline:   true,
-			defaultText: defaultPackagesText,
+			title: "System",
+			description: "The Linux system inside the box: its distribution and release, the installed " +
+				"packages, systemd, and the user you work as.",
+			menuValue: systemValue,
+			parts:     systemSettings(),
 		},
 		{
 			title: "AI agents",
@@ -230,23 +185,6 @@ func allSettings(catalog agents.Catalog) []setting {
 				if len(ticked) > 0 {
 					draft.Agents = ticked
 				}
-			},
-		},
-		{
-			title: "User",
-			description: "The name of the user that you and your programs work as inside the box. " +
-				"Leave it empty to use the same name as on your host computer.",
-			fixedAfterCreation: true,
-			menuValue: func(draft box.Box, hostFacts host.Host) string {
-				if draft.User == "" {
-					return hostFacts.Username + " (same as on your host computer)"
-				}
-				return draft.User
-			},
-			editableText: func(draft box.Box) string { return draft.User },
-			storeText: func(draft *box.Box, text string) error {
-				draft.User = text
-				return nil
 			},
 		},
 		{
@@ -280,6 +218,122 @@ func allSettings(catalog agents.Catalog) []setting {
 				},
 			},
 		},
+		{
+			title: "Desktop, devices and ports",
+			description: "What connects the box with your host computer, besides the shared folder: windows " +
+				"on your desktop, the graphics card, and ports for reaching the apps in the box.",
+			securityNote: "Everything that is switched on here makes the box less isolated. Each of the " +
+				"settings says what it opens up.",
+			menuValue: connectionsValue,
+			parts:     connectionSettings(),
+		},
+		{
+			title: box.MemoryLimitSettingTitle,
+			description: "How many GB of memory the programs in the box can use together; 0 means no " +
+				"limit. If they need more, Linux stops one of them, so that a runaway program does " +
+				"not freeze your host computer.",
+			hostNote:     memoryNote,
+			menuValue:    memoryLimitValue,
+			editableText: func(draft box.Box) string { return strconv.Itoa(draft.MemoryLimitGB) },
+			storeText: func(draft *box.Box, text string) error {
+				limitGB, err := strconv.Atoi(text)
+				if err != nil {
+					return fmt.Errorf("%q is not a whole number; enter the limit in GB, or 0 for no limit", text)
+				}
+				draft.MemoryLimitGB = limitGB
+				return nil
+			},
+		},
+	}
+}
+
+// systemSettings returns the settings of the submenu about the system in the box.
+// The ones that are changed most often come first.
+func systemSettings() []setting {
+	return []setting{
+		{
+			title: "Distribution",
+			description: "The Linux distribution the box is built from. It decides which package " +
+				"manager and which package names are used inside the box. Choosing another " +
+				"distribution resets the release and the package list to its defaults.",
+			choices: distributionChoices,
+		},
+		{
+			title: "Release",
+			description: "The version of the distribution: \"latest\", or the number of a release. " +
+				"\"latest\" stands for the newest release available when the box is built, which can be " +
+				"newer than the release on your host computer.",
+			menuValue:    func(draft box.Box, _ host.Host) string { return draft.Release },
+			editableText: func(draft box.Box) string { return draft.Release },
+			storeText: func(draft *box.Box, text string) error {
+				draft.Release = text
+				return nil
+			},
+		},
+		{
+			title: "Packages",
+			description: "The packages that are installed when the box is built, one per line, with " +
+				"the names used by the chosen distribution. Packages you install by hand inside " +
+				"the box are gone after a rebuild; the packages listed here are installed again.",
+			menuValue: func(draft box.Box, _ host.Host) string {
+				return counted(len(draft.Packages), "package")
+			},
+			editableText: func(draft box.Box) string { return strings.Join(draft.Packages, "\n") },
+			storeText: func(draft *box.Box, text string) error {
+				// Fields splits at spaces and line breaks alike, so a pasted
+				// "git make gcc" works as well as one name per line.
+				draft.Packages = strings.Fields(text)
+				return nil
+			},
+			multiline:   true,
+			defaultText: defaultPackagesText,
+		},
+		{
+			title: "systemd",
+			description: "With systemd the box boots like a normal Linux installation and services " +
+				"can be managed with systemctl. Without it the box starts faster and is simpler.",
+			choices: func(draft box.Box, _ host.Host) []choice {
+				return []choice{
+					{
+						label:       "Yes",
+						description: "The box boots systemd. Services such as a database can be started and enabled with systemctl.",
+						current:     draft.Systemd,
+						choose:      func(draft *box.Box) { draft.Systemd = true },
+					},
+					{
+						label:       "No",
+						description: "No service manager runs in the box. Programs that should keep running are started by hand.",
+						current:     !draft.Systemd,
+						choose:      func(draft *box.Box) { draft.Systemd = false },
+					},
+				}
+			},
+		},
+		{
+			title: "User",
+			description: "The name of the user that you and your programs work as inside the box. " +
+				"Leave it empty to use the same name as on your host computer.",
+			fixedAfterCreation: true,
+			menuValue: func(draft box.Box, hostFacts host.Host) string {
+				if draft.User == "" {
+					return hostFacts.Username + " (same as on your host computer)"
+				}
+				return draft.User
+			},
+			editableText: func(draft box.Box) string { return draft.User },
+			storeText: func(draft *box.Box, text string) error {
+				draft.User = text
+				return nil
+			},
+		},
+	}
+}
+
+// connectionSettings returns the settings of the submenu about what connects the
+// box with the host. A new setting that opens the box belongs here, and into
+// connectionsValue, so that the main menu shows that it is switched on.
+func connectionSettings() []setting {
+	return []setting{
 		{
 			title:       box.DisplaySettingTitle,
 			description: "Lets programs in the box show windows on your desktop, such as a browser.",
@@ -332,23 +386,6 @@ func allSettings(catalog agents.Catalog) []setting {
 					draft.FirstPort = 0
 				}
 				draft.PortCount = count
-				return nil
-			},
-		},
-		{
-			title: box.MemoryLimitSettingTitle,
-			description: "How many GB of memory the programs in the box can use together; 0 means no " +
-				"limit. If they need more, Linux stops one of them, so that a runaway program does " +
-				"not freeze your host computer.",
-			hostNote:     memoryNote,
-			menuValue:    memoryLimitValue,
-			editableText: func(draft box.Box) string { return strconv.Itoa(draft.MemoryLimitGB) },
-			storeText: func(draft *box.Box, text string) error {
-				limitGB, err := strconv.Atoi(text)
-				if err != nil {
-					return fmt.Errorf("%q is not a whole number; enter the limit in GB, or 0 for no limit", text)
-				}
-				draft.MemoryLimitGB = limitGB
 				return nil
 			},
 		},
@@ -459,6 +496,51 @@ func defaultPackagesText(draft box.Box) string {
 		return strings.Join(draft.Packages, "\n")
 	}
 	return strings.Join(distribution.DefaultPackages(), "\n")
+}
+
+// systemValue sums up the system in the box. The user is named only when it is not
+// the usual one, the same as on the host.
+func systemValue(draft box.Box, hostFacts host.Host) string {
+	entries := []string{draft.Distribution + " " + draft.Release, counted(len(draft.Packages), "package")}
+	if draft.Systemd {
+		entries = append(entries, "systemd")
+	} else {
+		entries = append(entries, "no systemd")
+	}
+	if draft.User != "" && draft.User != hostFacts.Username {
+		entries = append(entries, "user "+draft.User)
+	}
+	return strings.Join(entries, ", ")
+}
+
+// connectionsValue lists what is switched on of the connections between the box
+// and the host. X11 is named, because it isolates the box much less than Wayland.
+func connectionsValue(draft box.Box, _ host.Host) string {
+	var switchedOn []string
+	switch draft.Display {
+	case box.DisplayOff:
+	case box.DisplayWayland:
+		switchedOn = append(switchedOn, "windows")
+	case box.DisplayWaylandAndX11:
+		switchedOn = append(switchedOn, "windows (also X11)")
+	case box.DisplayX11:
+		switchedOn = append(switchedOn, "windows (X11)")
+	default:
+		// A value from a box file edited by hand must not look like "switched off".
+		switchedOn = append(switchedOn, fmt.Sprintf("windows (unknown value %q)", string(draft.Display)))
+	}
+	if draft.GPU {
+		switchedOn = append(switchedOn, "graphics card")
+	}
+	if portRange := draft.PortRange(); portRange != "" {
+		switchedOn = append(switchedOn, "ports "+portRange)
+	} else if draft.PortCount != 0 {
+		switchedOn = append(switchedOn, counted(draft.PortCount, "port"))
+	}
+	if len(switchedOn) == 0 {
+		return "none"
+	}
+	return strings.Join(switchedOn, ", ")
 }
 
 // sharedFolderValue shows where the folder is on the host and in the box. While

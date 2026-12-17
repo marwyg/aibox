@@ -135,12 +135,8 @@ func (menu model) activateHighlightedRow() (tea.Model, tea.Cmd) {
 		return menu.cancel()
 	}
 
-	highlightedSetting := menu.settings[menu.highlighted]
-	if highlightedSetting.lockedIn(menu.options.Mode) {
-		return menu, nil
-	}
 	var command tea.Cmd
-	menu.editor, command = openEditor(highlightedSetting, menu.draft, menu.options, menu.screen)
+	menu.editor, command = openEditor(menu.settings[menu.highlighted], menu.draft, menu.options, menu.screen)
 	return menu, command
 }
 

@@ -5,6 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/marwyg/aibox/internal/box"
 )
 
 // columnGap is the empty space between the titles and the values of the settings.
@@ -42,7 +44,7 @@ func (menu model) menuView() string {
 	}
 	return menu.screen.page(
 		header,
-		menu.settingRows(width),
+		settingRows(menu.settings, menu.highlighted, menu.draft, menu.options, width),
 		menu.panel(width),
 		actions,
 		hints,
@@ -50,28 +52,29 @@ func (menu model) menuView() string {
 }
 
 // settingRows draws one line per setting, the titles in a left column and the
-// values in a right column.
-func (menu model) settingRows(width int) string {
+// values in a right column. No row is highlighted when the index in highlighted
+// is none of a setting.
+func settingRows(settings []setting, highlighted int, draft box.Box, options Options, width int) string {
 	titleWidth := 0
-	for _, menuSetting := range menu.settings {
+	for _, menuSetting := range settings {
 		titleWidth = max(titleWidth, lipgloss.Width(menuSetting.title))
 	}
 	titleColumn := lipgloss.NewStyle().Width(titleWidth + columnGap)
 	valueWidth := width - lipgloss.Width(plainMark) - titleWidth - columnGap
 
 	var rows []string
-	for row, menuSetting := range menu.settings {
+	for row, menuSetting := range settings {
 		title := titleColumn.Render(menuSetting.title)
-		value := menuSetting.shownInMenu(menu.draft, menu.options.Host)
+		value := menuSetting.shownInMenu(draft, options.Host)
 		valueStyle := lipgloss.NewStyle()
-		if menuSetting.lockedIn(menu.options.Mode) {
+		if menuSetting.lockedIn(options.Mode) {
 			value += " (cannot be changed)"
 			valueStyle = subduedStyle
 		}
 		// A value that is too long for its column, such as a deep folder,
 		// continues on the next line instead of being cut off.
 		value = valueStyle.Render(wrapValue(value, valueWidth))
-		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, menuRow(row == menu.highlighted, title), value))
+		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, menuRow(row == highlighted, title), value))
 	}
 	return strings.Join(rows, "\n")
 }
@@ -89,8 +92,8 @@ func menuRow(isHighlighted bool, text string) string {
 // user moves through the menu.
 func (menu model) panel(width int) string {
 	var everyPanel []string
-	for row := range menu.settings {
-		everyPanel = append(everyPanel, menu.settingPanel(row, width))
+	for _, menuSetting := range menu.settings {
+		everyPanel = append(everyPanel, settingPanel(menuSetting, menu.draft, menu.options, width))
 	}
 	everyPanel = append(everyPanel, menu.actionPanel(menu.confirmRow(), width), menu.actionPanel(menu.cancelRow(), width))
 
@@ -104,15 +107,14 @@ func (menu model) panel(width int) string {
 
 // settingPanel explains a setting: what it does and what its current value means
 // for the isolation of the box.
-func (menu model) settingPanel(row int, width int) string {
-	menuSetting := menu.settings[row]
-	explained := menuSetting.explanation(menu.options.Host)
+func settingPanel(menuSetting setting, draft box.Box, options Options, width int) string {
+	explained := menuSetting.explanation(options.Host)
 	if menuSetting.choices != nil {
-		current := menuSetting.currentChoice(menu.draft, menu.options.Host)
+		current := menuSetting.currentChoice(draft, options.Host)
 		explained.hostNotes = append(explained.hostNotes, current.hostNote)
 		explained.securityNote = current.securityNote
 	}
-	if menuSetting.lockedIn(menu.options.Mode) {
+	if menuSetting.lockedIn(options.Mode) {
 		// Not a fact about the host, but a remark of the same kind: it is shown
 		// in the same place and in the same way.
 		explained.hostNotes = append(explained.hostNotes, "This cannot be changed after the box has been created.")

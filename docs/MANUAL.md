@@ -45,8 +45,8 @@ podman is too old.
 
 ## What you get
 
-- **A settings menu that starts closed.** `aibox create` shows one menu with every setting and
-  its current value. Out of the box, nothing that opens a box up is switched on: no windows on
+- **A settings menu that starts closed.** `aibox create` shows one menu that sums up every setting;
+  related ones are grouped in a submenu. Out of the box, nothing that opens a box up is switched on: no windows on
   your desktop, no graphics card, no forwarded ports, no AI agent. Switch on what you need, or
   just confirm. A box can get more later: `aibox edit` changes its settings and builds it
   again, and its home directory is kept.

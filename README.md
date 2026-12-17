@@ -81,7 +81,7 @@ aibox create untangle-git-spaghetti
 aibox create crack-rsa-crypthography
 ```
 
-A menu shows every setting with its value, and each one explains itself. The first time, aibox
+A menu sums up the settings of the box, and each one explains itself. The first time, aibox
 asks for your defaults first. Everything that makes a box less isolated is switched off at
 first. To get an AI agent installed, tick Claude Code, Antigravity CLI or OpenCode under "AI
 agents". Then confirm.
