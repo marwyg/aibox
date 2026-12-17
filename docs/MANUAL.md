@@ -77,14 +77,45 @@ podman is too old.
 
 ## Install
 
-aibox is built from its source code for now. You need podman, git, make and Go 1.26.10 or
-newer. On Fedora:
+### With a package
+
+The [releases page](https://github.com/marwyg/aibox/releases/latest) has an RPM for Fedora and a
+`.deb` for Ubuntu 26.04 and its variants, such as Kubuntu. Both are for computers with an Intel
+or AMD processor (x86_64). In the folder you saved the package in, on Fedora:
+
+```
+sudo dnf install ./aibox_*_linux_amd64.rpm
+```
+
+On Ubuntu:
+
+```
+sudo apt install ./aibox_*_linux_amd64.deb
+```
+
+The package installs podman too if it is missing, and sets up the tab key for bash, zsh and
+fish. The packages are not signed; `checksums.txt` on the same page lets you check that a
+download is complete (`sha256sum --check --ignore-missing checksums.txt`).
+
+If you built aibox yourself before, remove that copy and its completion file. Your shell would
+keep using them in place of the package:
+
+```
+rm -f ~/.local/bin/aibox ~/.local/share/bash-completion/completions/aibox
+```
+
+For other distributions there is an archive (`.tar.gz`) with the program and the completion
+files. Install podman 5 or newer first, then put the program into `~/.local/bin`.
+
+### From the source code
+
+You need podman, git, make and Go 1.26.10 or newer. On Fedora:
 
 ```
 sudo dnf install podman git make golang
 ```
 
-On Ubuntu 26.04 and its variants, such as Kubuntu:
+On Ubuntu 26.04 and its variants:
 
 ```
 sudo apt install podman git make golang-go
@@ -107,12 +138,6 @@ cache in `~/.cache/go-build`. The last line puts the program into `~/.local/bin`
 answers "command not found" to `aibox`, that folder is not on your `PATH` yet; on most
 distributions it is after you log in again.
 
-Then check that your host computer has everything aibox needs:
-
-```
-aibox doctor
-```
-
 To complete commands and box names with the tab key (`aibox enter we<Tab>` becomes
 `aibox enter webshop`), turn on completion for your shell once, then open a new terminal:
 
@@ -122,6 +147,14 @@ mkdir -p ~/.local/share/bash-completion/completions
 aibox completion bash > ~/.local/share/bash-completion/completions/aibox
 
 # zsh and fish: see `aibox completion zsh --help` and `aibox completion fish --help`
+```
+
+### After installing
+
+Check that your host computer has everything aibox needs:
+
+```
+aibox doctor
 ```
 
 ## Commands
@@ -290,6 +323,11 @@ If `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is set, aibox uses those folders in plac
 
 ## Updating aibox
 
+With a package: download the new one and install it the same way as the first. aibox does not
+look for new versions by itself.
+
+From the source code:
+
 ```
 cd aibox
 git pull
@@ -310,10 +348,16 @@ existing box gets that change the next time you run `aibox rebuild` for it.
 
    The shared folder of a box is kept unless you add `--delete-shared-folder`.
 
-2. Remove the program, its settings, its log and the completion file:
+2. Remove the program: `sudo dnf remove aibox` on Fedora, `sudo apt remove aibox` on Ubuntu. If
+   you built it yourself, remove it and its completion file:
 
    ```
    rm ~/.local/bin/aibox ~/.local/share/bash-completion/completions/aibox
+   ```
+
+   Then remove its settings and its log:
+
+   ```
    rm -r ~/.config/aibox ~/.local/share/aibox
    ```
 
@@ -342,8 +386,8 @@ Two things stay that aibox cannot take back by itself:
 
 - On a host computer with SELinux, a folder that was shared with a box keeps the SELinux label
   it got for that. `restorecon -R <folder>` restores the usual label.
-- `make build` left Go's libraries in `~/go` and its build cache in `~/.cache/go-build`. If you
-  do not use Go for anything else, both can be deleted.
+- If you built aibox yourself, `make build` left Go's libraries in `~/go` and its build cache
+  in `~/.cache/go-build`. If you do not use Go for anything else, both can be deleted.
 
 ## The activity log
 
@@ -399,8 +443,21 @@ scripts/host-test.sh  # end-to-end test with real podman, on a real desktop
 ```
 
 On GitHub, every push and every pull request runs `make check`, checks that `go.mod` is tidy,
-and looks for known vulnerabilities in the libraries aibox uses
+and looks for known vulnerabilities in the libraries aibox uses. It also creates a real box, and
+builds the packages and installs them on Fedora and Ubuntu
 ([.github/workflows/check.yml](../.github/workflows/check.yml)).
+
+To release a version, wait until these checks have passed for the commit, then tag it and push
+the tag:
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub builds the packages with [GoReleaser](https://goreleaser.com) and puts them into a draft
+on the releases page ([.goreleaser.yaml](../.goreleaser.yaml)). Write there what is new, then
+publish it. `aibox --version` shows the number of the tag; it is written down nowhere else.
 
 The tests never start a container; they check the generated Containerfiles and podman
 arguments against files in `testdata/`. `scripts/host-test.sh` covers what only a real host can

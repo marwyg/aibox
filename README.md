@@ -42,40 +42,34 @@ This is the menu, with the settings a box has today:
 
 ## Quick start
 
-**1. What you need.**
+**1. Install aibox.**
 
-Linux with podman 5 or newer, and git, make and Go 1.26.10 or newer to
-build aibox. On Fedora:
+You need Linux with podman 5 or newer, on a computer with an Intel or AMD processor (x86_64).
+Download the package for your distribution from the
+[releases page](https://github.com/marwyg/aibox/releases/latest). Then, in the folder you saved
+it in, on Fedora:
 
 ```console
-sudo dnf install podman git make golang
+sudo dnf install ./aibox_*_linux_amd64.rpm
 ```
 
 On Ubuntu 26.04 and its variants, such as Kubuntu:
 
 ```console
-sudo apt install podman git make golang-go
+sudo apt install ./aibox_*_linux_amd64.deb
 ```
 
-Ubuntu's Go can be a little older than that. It then downloads the version aibox needs by
-itself during the build.
+This installs podman too if it is missing, and the tab key completes commands and box names in
+every new terminal. For other distributions, or to build aibox yourself, see
+[Install](docs/MANUAL.md#install) in the manual.
 
-**2. Build and install aibox.**
-
-```console
-git clone https://github.com/marwyg/aibox.git
-cd aibox
-make build
-install -D bin/aibox ~/.local/bin/aibox
-```
-
-**3. Check your host computer.**
+**2. Check your host computer.**
 
 ```console
 aibox doctor
 ```
 
-**4. Create a box.**
+**3. Create a box.**
 
 ```console
 aibox create webshop
@@ -89,7 +83,7 @@ asks for your defaults first. Everything that makes a box less isolated is switc
 first. To get an AI agent installed, tick Claude Code, Antigravity CLI or OpenCode under "AI
 agents". Then confirm.
 
-**5. Enter the box and start working.**
+**4. Enter the box and start working.**
 
 ```console
 $ aibox enter webshop
@@ -100,7 +94,7 @@ $ aibox enter webshop
 `~/host-share` in the box is the folder `~/aibox/webshop` on your host computer.
 It is the one place where the box and your host computer exchange files.
 
-**6. When you are done.**
+**5. When you are done.**
 
 Leave the shell as you would leave any other shell, with `exit` or ctrl+d. The box keeps
 running after that.
