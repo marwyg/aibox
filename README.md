@@ -32,7 +32,7 @@ your local network. What aibox protects against, and what it does not, is descri
 
 This is the menu, with the settings a box has today:
 
-![The settings menu of aibox: one row per setting with its value, an explanation of the highlighted setting, and the actions "Save defaults" and "Cancel".](docs/images/menu.png)
+![The settings menu of aibox: one row for each group of settings with its value, an explanation of the highlighted row "Desktop, devices and ports" with a security note, and the actions "Create box" and "Cancel".](docs/images/menu.png)
 
 > **aibox is an alpha version.** It has run with real containers on four computers only:
 > one with Fedora 44, GNOME on Wayland and podman 5.8, one with Kubuntu 26.04, KDE Plasma on
