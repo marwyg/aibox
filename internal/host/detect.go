@@ -57,6 +57,8 @@ func detectFrom(currentUser *user.User, getenv func(name string) string, filesys
 		NvidiaContainerToolkitReady: isProgramInstalled(nvidiaToolkitProgram, getenv("PATH"), filesystemRoot),
 
 		SELinuxEnforcing: isSELinuxEnforcing(filesystemRoot),
+
+		LimitableResources: findLimitableResources(userID, filesystemRoot),
 	}, nil
 }
 
@@ -286,6 +288,18 @@ func isSELinuxEnforcing(filesystemRoot string) bool {
 		return false
 	}
 	return strings.TrimSpace(string(mode)) == "1"
+}
+
+// findLimitableResources returns what the user may limit. Limits are the work of
+// the kernel's control groups. systemd gives every logged-in user a group of their
+// own, and a file in it lists, separated by spaces, what may be limited below it.
+func findLimitableResources(userID int, filesystemRoot string) []string {
+	groupOfUser := fmt.Sprintf("/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service", userID, userID)
+	controllers, err := os.ReadFile(filepath.Join(filesystemRoot, groupOfUser, "cgroup.controllers"))
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(string(controllers))
 }
 
 // exists reports whether there is a file, directory or socket at path, which is a

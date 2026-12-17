@@ -28,6 +28,8 @@ func waylandHost() host.Host {
 		X11Display:       ":0",
 		RenderDevices:    []string{"/dev/dri/renderD128"},
 		SELinuxEnforcing: true,
+
+		LimitableResources: []string{"cpu", "memory", "pids"},
 	}
 }
 
@@ -119,6 +121,21 @@ func TestCreateArgumentsMatchGoldenFiles(t *testing.T) {
 			got := strings.Join(CreateArguments(testCase.box, testCase.host), "\n") + "\n"
 			compareWithGoldenFile(t, testCase.goldenFile, got)
 		})
+	}
+}
+
+func TestProcessesAreLimitedOnlyWherePodmanCan(t *testing.T) {
+	hostFacts := waylandHost()
+	if !slices.Contains(CreateArguments(openBox(hostFacts), hostFacts), "--pids-limit=16384") {
+		t.Error("the box keeps podman's own limit, which is too low for large builds")
+	}
+
+	// Podman refuses to start a container with a limit that it cannot set.
+	hostFacts.LimitableResources = []string{"cpu", "memory"}
+	for _, argument := range CreateArguments(openBox(hostFacts), hostFacts) {
+		if strings.HasPrefix(argument, "--pids-limit") {
+			t.Errorf("got %s on a host where podman cannot limit processes", argument)
+		}
 	}
 }
 
@@ -469,6 +486,12 @@ func problemWithFlag(flagName, value string, resolvedBox box.Box, hostFacts host
 	case "--tz":
 		if value != "local" {
 			return "the box must use the time zone of the host"
+		}
+		return ""
+
+	case "--pids-limit":
+		if value != "16384" {
+			return "the box must not start processes without limit"
 		}
 		return ""
 

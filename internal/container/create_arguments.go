@@ -12,6 +12,8 @@
 package container
 
 import (
+	"strconv"
+
 	"github.com/marwyg/aibox/internal/box"
 	"github.com/marwyg/aibox/internal/host"
 )
@@ -25,6 +27,13 @@ const waylandSocketInBox = "/run/aibox/wayland-0"
 // writes it there every time the box is started or entered, because desktops make
 // a new key at every login (see podman.Client.CopyXAuthority).
 const XAuthorityFileInBox = "/run/aibox/Xauthority"
+
+// processLimit is how many processes and threads a box may have at once. Podman's
+// own limit of 2048 is too low for a development box: the kernel counts every
+// thread, and one build of a large Java project can start thousands. Without any
+// limit, a program in the box that starts itself over and over could use up the
+// processes of the whole login session, and no new program would start on the host.
+const processLimit = 16384
 
 // CreateArguments returns what `podman create` needs to create the container of a
 // box: the flags, followed by the image name. The word "create" itself is not
@@ -74,6 +83,11 @@ func CreateArguments(resolvedBox box.Box, hostFacts host.Host) []string {
 		"--cgroupns=private",
 		"--env-host=false",
 	)
+
+	if hostFacts.CanLimit("pids") {
+		// Replaces podman's limit, which is too low for large builds (see processLimit).
+		arguments = append(arguments, "--pids-limit="+strconv.Itoa(processLimit))
+	}
 
 	// The box user gets the same numeric id as the user on the host, so files in the
 	// shared folder belong to the user on both sides. Root in the box becomes an

@@ -47,6 +47,15 @@ func TestDetectFrom(t *testing.T) {
 			want: Host{},
 		},
 		{
+			name: "finds what systemd lets the user limit",
+			files: map[string]string{
+				"/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/cgroup.controllers": "cpu memory pids\n",
+				// What the whole machine can limit says nothing about this user.
+				"/sys/fs/cgroup/cgroup.controllers": "cpuset cpu io memory pids\n",
+			},
+			want: Host{LimitableResources: []string{"cpu", "memory", "pids"}},
+		},
+		{
 			name: "describes a typical Wayland desktop with Xwayland and an AMD GPU",
 			environment: map[string]string{
 				"WAYLAND_DISPLAY": "wayland-0",

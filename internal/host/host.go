@@ -71,6 +71,18 @@ type Host struct {
 
 	// SELinuxEnforcing is true when SELinux is enabled and in enforcing mode.
 	SELinuxEnforcing bool
+
+	// LimitableResources are what the user's own programs, and so rootless podman,
+	// may limit, under the kernel's names: "memory", "pids" (processes and their
+	// threads) and "cpu". systemd hands them to every logged-in user. The list is
+	// empty on a host without systemd; podman refuses a limit it cannot set.
+	LimitableResources []string
+}
+
+// CanLimit reports whether podman can limit a resource on this host, for example
+// "pids" (see LimitableResources).
+func (host Host) CanLimit(resource string) bool {
+	return slices.Contains(host.LimitableResources, resource)
 }
 
 // HasWayland reports whether a Wayland desktop session is available.

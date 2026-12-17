@@ -193,6 +193,22 @@ echo "info  SELinux label of the box: $(podman exec "$container" cat /proc/1/att
 echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts host.containers.internal' 2>&1 || echo 'not known')"
 
 echo
+echo "== Limits"
+# The kernel counts every thread as a process. Podman's own limit is 2048, which
+# builds of large Java projects exceed.
+check "the box may have 16384 processes and threads" test "$(podman exec "$container" cat /sys/fs/cgroup/pids.max)" = "16384"
+check "a program in the box can start 3000 threads" in_box "python3 -c '
+import threading
+threading.stack_size(65536)
+finish = threading.Event()
+threads = [threading.Thread(target=finish.wait) for _ in range(3000)]
+try:
+    for thread in threads: thread.start()
+finally:
+    finish.set()
+'"
+
+echo
 echo "== Forwarded ports"
 if [ "${port_count:-0}" -gt 0 ]; then
 	server_is_listening() { podman exec "$container" ss --no-header --listening --tcp --numeric "sport = :${first_port}" | grep -q .; }

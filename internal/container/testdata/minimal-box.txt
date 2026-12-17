@@ -9,6 +9,7 @@
 --uts=private
 --cgroupns=private
 --env-host=false
+--pids-limit=16384
 --userns=keep-id
 --user=0:0
 --init
