@@ -41,6 +41,16 @@ func TestUbuntuRequiredPackages(t *testing.T) {
 	}
 }
 
+// PackageKit cannot start in a box, and apt waits for it at every command.
+func TestUbuntuDoesNotInstallWhatBringsPackageKit(t *testing.T) {
+	installed := append(Ubuntu{}.DefaultPackages(), Ubuntu{}.RequiredPackages(Features{Systemd: true, Display: true, GPU: true})...)
+	for _, name := range []string{"software-properties-common", "packagekit"} {
+		if slices.Contains(installed, name) {
+			t.Errorf("%q must not be installed", name)
+		}
+	}
+}
+
 // A build has no keyboard: a question from a package would stop it forever.
 func TestUbuntuNeverLetsAptAsk(t *testing.T) {
 	commands := []string{Ubuntu{}.InstallCommand()}

@@ -165,6 +165,19 @@ check "the prompt shows (aibox)" sh -c "podman exec --user '$USER' '$container' 
 check "the prompt shows (aibox) in a shell that is no login shell too" sh -c "podman exec --user '$USER' '$container' bash -ic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
 check "manual pages are installed" in_box 'man -w ls'
 
+if [ "$(setting distribution)" = "ubuntu" ]; then
+	# Installing a package says a lot about an Ubuntu box: whether it reaches the
+	# package sources, whether apt waits for a service that does not run (it then
+	# prints an error but succeeds), and whether cowsay, which Ubuntu installs in
+	# /usr/games, is found.
+	apt_output="$(in_box 'sudo apt-get update && sudo apt-get install -y cowsay && cowsay moo' 2>&1)"
+	if [ $? -eq 0 ] && ! echo "$apt_output" | grep -q '^E\(rror\)\?:'; then
+		pass "apt installs a package without errors, and the program is found"
+	else
+		fail "apt installs a package without errors, and the program is found" "$(echo "$apt_output" | tail -n 8)"
+	fi
+fi
+
 echo
 echo "== Shared folder"
 echo "from the host" > "${shared_folder}/host-file"
@@ -287,11 +300,11 @@ echo
 echo "== systemd"
 if [ "$systemd" = "true" ]; then
 	state="$(in_box 'systemctl is-system-running --wait' 2>&1)"
-	if [ "$state" = "running" ] || [ "$state" = "degraded" ]; then
-		pass "systemd has booted (${state})"
-		[ "$state" = "degraded" ] && in_box 'systemctl --failed --no-pager' | sed 's/^/      /'
+	if [ "$state" = "running" ]; then
+		pass "systemd has booted, and no service has failed"
 	else
-		fail "systemd has booted" "$state"
+		# "degraded" means that at least one service has failed.
+		fail "systemd has booted, and no service has failed" "${state}: $(in_box 'systemctl --failed --no-pager --no-legend' 2>&1)"
 	fi
 	check "the user service manager is running" in_box 'systemctl --user is-system-running --wait || systemctl --user status >/dev/null'
 else

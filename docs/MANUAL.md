@@ -29,6 +29,10 @@ only:
   the Intel card of an Arrow Lake processor (driver "i915"). Vulkan was used in a box there,
   also for a window.
 
+The boxes there were based on Fedora. A box with Ubuntu 26.04 passed the same test on the last of
+these computers, with windows through Wayland and access to the Intel card. An Ubuntu box was not
+tried with X11 programs, with AMD or NVIDIA cards, or with an older release of Ubuntu.
+
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
 
@@ -227,6 +231,11 @@ computer. Both boxes come with about the same programs; these are the difference
 - An Ubuntu box has no list of available packages when it is new. Run `sudo apt update` once
   before your first `sudo apt install`.
 - Ubuntu calls the program `fd` `fdfind`.
+- `add-apt-repository`, which adds a PPA, is not installed. Its package
+  `software-properties-common` brings a service that cannot run in a box, and every `apt`
+  command then waits for it and ends with "Error: Timeout was reached". The packages are
+  installed all the same. If you need it, `sudo rm /etc/apt/apt.conf.d/20packagekit` after
+  installing it stops the waiting.
 - If you add an agent of your own in `agents.toml`, name its packages for each distribution you
   use: `packages = { fedora = ["pipx"], ubuntu = ["pipx"] }`.
 

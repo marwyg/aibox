@@ -26,10 +26,14 @@ func (Ubuntu) DefaultPackages() []string {
 		// Shell comfort and manual pages.
 		"bash-completion", "less", "man-db", "manpages", "manpages-dev", "file", "tree",
 
-		// System tools. apt-utils keeps apt from printing a warning at every
-		// installation, software-properties-common adds other package sources.
+		// System tools. apt-utils and whiptail keep apt from printing warnings at
+		// every installation. software-properties-common (add-apt-repository) is
+		// left out on purpose: it brings the service PackageKit, which apt calls
+		// after every command. PackageKit needs polkit, which may not start in a
+		// rootless container, so apt waited, ended with "Error: Timeout was
+		// reached", and systemd called the box "degraded".
 		"procps", "psmisc", "patch", "htop", "lsof", "strace", "time", "bc", "pciutils",
-		"apt-utils", "software-properties-common",
+		"apt-utils", "whiptail",
 
 		// Archives.
 		"bzip2", "xz-utils", "zip", "unzip", "zstd",
@@ -126,6 +130,13 @@ func (Ubuntu) FinishingSteps() []SetupStep {
 				"end, all shells read the script of aibox that is written further below.",
 			Command: "for file in /etc/bash.bashrc /etc/skel/.bashrc /root/.bashrc; do echo '" +
 				"if [ -r " + ShellProfileFile + " ]; then . " + ShellProfileFile + "; fi' >> \"$file\"; done",
+		},
+		{
+			Reason: "Ubuntu installs games and some other programs, such as cowsay, in folders of\n" +
+				"their own. A login puts these on PATH, but entering a box with podman is not a\n" +
+				"login.",
+			Command: `echo 'case ":$PATH:" in *:/usr/games:*) ;; *) export PATH="$PATH:/usr/games:/usr/local/games" ;; esac'` +
+				" > /etc/profile.d/games.sh",
 		},
 	}
 }

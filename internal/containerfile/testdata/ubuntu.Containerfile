@@ -78,7 +78,6 @@ RUN export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -
         python3-venv \
         ripgrep \
         rsync \
-        software-properties-common \
         strace \
         sudo \
         systemd \
@@ -90,6 +89,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -
         unzip \
         vim \
         wget \
+        whiptail \
         xdg-utils \
         xz-utils \
         zip \
@@ -106,6 +106,11 @@ RUN rm -f /usr/sbin/policy-rc.d
 # every new user gets sets a prompt of its own afterwards. With this line at their
 # end, all shells read the script of aibox that is written further below.
 RUN for file in /etc/bash.bashrc /etc/skel/.bashrc /root/.bashrc; do echo 'if [ -r /etc/profile.d/aibox.sh ]; then . /etc/profile.d/aibox.sh; fi' >> "$file"; done
+
+# Ubuntu installs games and some other programs, such as cowsay, in folders of
+# their own. A login puts these on PATH, but entering a box with podman is not a
+# login.
+RUN echo 'case ":$PATH:" in *:/usr/games:*) ;; *) export PATH="$PATH:/usr/games:/usr/local/games" ;; esac' > /etc/profile.d/games.sh
 
 # Create the user who works in the box. The user gets the same numeric id as
 # you have on your host computer (1000), so that files in the shared folder
