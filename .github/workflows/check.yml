@@ -15,7 +15,8 @@ name: check
 
 on:
   push:
-    branches: [main]
+    # main is what was released last, dev is what the next release will be.
+    branches: [main, dev]
   pull_request:
   # Once a week, so that a newly published vulnerability shows up without a push.
   schedule:
@@ -48,7 +49,7 @@ jobs:
   host-test:
     # Ubuntu 26.04 is the first runner image with podman 5, which aibox needs.
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,6 +102,14 @@ jobs:
 
       - name: A real box, checked from the inside
         run: AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
+
+      - name: The same with an Ubuntu box
+        if: always()
+        run: AIBOX_TEST_DISTRIBUTION=ubuntu AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
+
+      - name: The same with a Debian box
+        if: always()
+        run: AIBOX_TEST_DISTRIBUTION=debian AIBOX_TEST_PROGRAM=/usr/bin/aibox scripts/host-test.sh
 
       # The activity log holds every podman command aibox ran and what podman
       # answered, which is what a failure needs to be understood.

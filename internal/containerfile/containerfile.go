@@ -43,9 +43,10 @@ func Generate(resolvedBox box.Box, hostFacts host.Host, chosenAgents []agents.Ag
 		baseImage(resolvedBox, distribution),
 		label(),
 	}
-	steps = append(steps, setupSteps(distribution)...)
+	steps = append(steps, stepsOf(distribution.SetupSteps())...)
+	steps = append(steps, installPackages(resolvedBox, distribution, chosenAgents))
+	steps = append(steps, stepsOf(distribution.FinishingSteps())...)
 	steps = append(steps,
-		installPackages(resolvedBox, distribution, chosenAgents),
 		createUser(resolvedBox, hostFacts),
 		allowSudo(resolvedBox),
 		createSharedFolder(resolvedBox),
@@ -107,10 +108,10 @@ that changes when podman must not reuse the build steps of an older aibox.`,
 		"LABEL "+box.MadeByAiboxLabel+" "+buildStepsLabel)
 }
 
-// setupSteps returns the distribution's own preparations, each with its reason.
-func setupSteps(distribution distro.Distro) []string {
+// stepsOf returns steps that only one distribution needs, each with its reason.
+func stepsOf(setupSteps []distro.SetupStep) []string {
 	var steps []string
-	for _, setupStep := range distribution.SetupSteps() {
+	for _, setupStep := range setupSteps {
 		steps = append(steps, step(setupStep.Reason, "RUN "+setupStep.Command))
 	}
 	return steps
@@ -209,7 +210,7 @@ The lines up to the closing EOF are the script. The quotes around the first
 EOF make podman copy these lines exactly as they are, without replacing
 anything that starts with "$".`, resolvedBox.User, resolvedBox.Name, agentsSentence(chosenAgents))
 
-	instruction := "COPY <<'EOF' " + shellProfileFile + "\n" + shellProfileScript + agentsPath(chosenAgents) + "EOF"
+	instruction := "COPY <<'EOF' " + distro.ShellProfileFile + "\n" + shellProfileScript + agentsPath(chosenAgents) + "EOF"
 
 	return step(explanation, instruction)
 }

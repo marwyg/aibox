@@ -17,18 +17,35 @@ func TestMenuListsEverySettingWithItsValue(t *testing.T) {
 	session.expectText(
 		"Create a new box",
 		"> Name demo",
-		"Distribution fedora",
-		"Release latest",
-		"systemd Yes",
-		"Packages 54 packages",
-		"User anna (same as on your host computer)",
-		"Shared folder /home/anna/aibox/demo",
-		"Open windows on your desktop Yes — Wayland programs only",
-		"Graphics card (GPU) Yes",
-		"Forwarded ports 3 ports (chosen when the box is built)",
+		"System fedora latest, 54 packages, systemd",
+		"AI agents none",
+		"Shared folder (host → box) ~/aibox/demo → ~/host-share",
+		"Desktop, devices and ports windows, graphics card, 3 ports",
+		"Memory limit 15 GB",
 		"Create box",
 		"Cancel",
 	)
+
+	session.goTo("System")
+	session.press("enter")
+	session.expectText(
+		"System > Distribution fedora",
+		"Release latest",
+		"Packages 54 packages",
+		"systemd Yes",
+		"User anna (same as on your host computer)",
+		"esc back to the menu",
+	)
+	session.press("esc")
+
+	session.goTo("Desktop, devices and ports")
+	session.press("enter")
+	session.expectText(
+		"Desktop, devices and ports > Open windows on your desktop Yes — Wayland programs only",
+		"Graphics card (GPU) Yes",
+		"Forwarded ports 3 ports (chosen when the box is built)",
+	)
+	session.expectNoText("Create box")
 }
 
 func TestMenuValuesStartInOneColumn(t *testing.T) {
@@ -37,14 +54,14 @@ func TestMenuValuesStartInOneColumn(t *testing.T) {
 	valueColumns := []int{}
 	for _, line := range session.lines() {
 		plain := styleCodes.ReplaceAllString(line, "")
-		for _, value := range []string{"fedora", "latest", "54 packages", "anna (same", "/home/anna"} {
-			if column := strings.Index(plain, value); column >= 0 {
-				valueColumns = append(valueColumns, column)
+		for _, value := range []string{"demo", "fedora", "none", "~/aibox", "windows,", "15 GB"} {
+			if column := strings.Index(plain, value); column >= 0 && !strings.Contains(plain[:column], "~/") {
+				valueColumns = append(valueColumns, lipgloss.Width(plain[:column]))
 			}
 		}
 	}
-	if len(valueColumns) != 5 {
-		t.Fatalf("found %d of the 5 values on the screen", len(valueColumns))
+	if len(valueColumns) != 6 {
+		t.Fatalf("found %d of the 6 values on the screen", len(valueColumns))
 	}
 	if slices.Min(valueColumns) != slices.Max(valueColumns) {
 		t.Errorf("the values start in different columns: %v", valueColumns)
@@ -56,10 +73,10 @@ func TestMovingThroughTheMenu(t *testing.T) {
 	session.expectText("> Name", "It is also the hostname inside the box")
 
 	session.press("down")
-	session.expectText("> Distribution", "The Linux distribution the box is built from")
+	session.expectText("> System", "The Linux system inside the box")
 
 	session.press("j")
-	session.expectText("> Release")
+	session.expectText("> AI agents")
 
 	session.press("k", "up")
 	session.expectText("> Name")
@@ -73,12 +90,97 @@ func TestMovingThroughTheMenu(t *testing.T) {
 	session.expectText("> Name")
 }
 
+func TestMovingThroughASubmenu(t *testing.T) {
+	session := start(t, createOptions())
+	session.press("down", "enter")
+	session.expectText("> Distribution", "The Linux distribution the box is built from")
+	session.press("down")
+	session.expectText("> Release", "The version of the distribution")
+	session.press("k", "up")
+	session.expectText("> User")
+	session.press("j")
+	session.expectText("> Distribution")
+
+	// Back in the main menu, the row of the submenu is still highlighted.
+	session.press("esc")
+	session.expectText("> System", "Create box")
+	if session.model.finished {
+		t.Error("esc in a submenu ended the wizard")
+	}
+}
+
+func TestAChangeInASubmenuIsShownThereAndInTheMainMenu(t *testing.T) {
+	session := start(t, createOptions())
+	session.open("systemd")
+	session.press("down", "enter")
+	// The editor leads back to the submenu, not to the main menu.
+	session.expectText("> systemd No", "esc back to the menu")
+	session.press("esc")
+	session.expectText("> System fedora latest, 54 packages, no systemd")
+}
+
+func TestTheMainMenuNamesTheUserOnlyWhenItIsAnotherOne(t *testing.T) {
+	for _, test := range []struct{ user, want string }{
+		{"", "fedora latest, 1 package, systemd"},
+		// A saved box names its user, also when it is the usual one.
+		{"anna", "fedora latest, 1 package, systemd"},
+		{"dev", "fedora latest, 1 package, systemd, user dev"},
+	} {
+		draft := box.Box{Distribution: "fedora", Release: "latest", Packages: []string{"git"}, Systemd: true, User: test.user}
+		if got := systemValue(draft, waylandHost()); got != test.want {
+			t.Errorf("user %q: got %q, want %q", test.user, got, test.want)
+		}
+	}
+}
+
+func TestAListOfValuesIsBrokenBetweenItsEntriesOnly(t *testing.T) {
+	const value = "fedora latest, 54 packages, user jean-luc, ports 20000-20002"
+	for width := len("ports 20000-20002"); width <= len(value); width++ {
+		wrapped := wrapValue(value, width)
+		for _, entry := range strings.Split(value, ", ") {
+			if !strings.Contains(wrapped, entry) {
+				t.Errorf("at %d columns %q is not in one piece:\n%s", width, entry, wrapped)
+			}
+		}
+		if lipgloss.Width(wrapped) > width {
+			t.Errorf("the value is wider than %d columns:\n%s", width, wrapped)
+		}
+		if strings.ReplaceAll(wrapped, "\n", " ") != value {
+			t.Errorf("at %d columns the value was changed:\n%s", width, wrapped)
+		}
+	}
+
+	// An entry that is longer than the line must still be shown in full.
+	if got := wrapValue("git, a-very-long-entry", 10); strings.ReplaceAll(got, "\n", "") != "git,a-very-long-entry" {
+		t.Errorf("a long entry was not kept: %q", got)
+	}
+}
+
+func TestTheMainMenuShowsWhatConnectsTheBoxWithTheHost(t *testing.T) {
+	for _, test := range []struct {
+		draft box.Box
+		want  string
+	}{
+		{box.Box{Display: box.DisplayOff}, "none"},
+		{box.Box{Display: box.DisplayWayland}, "windows"},
+		{box.Box{Display: box.DisplayWaylandAndX11, GPU: true}, "windows (also X11), graphics card"},
+		{box.Box{Display: box.DisplayX11}, "windows (X11)"},
+		{box.Box{Display: box.DisplayOff, PortCount: 1}, "1 port"},
+		{box.Box{Display: box.DisplayOff, GPU: true, PortCount: 3, FirstPort: 20000}, "graphics card, ports 20000-20002"},
+		{box.Box{Display: "vnc"}, `windows (unknown value "vnc")`},
+	} {
+		if got := connectionsValue(test.draft, waylandHost()); got != test.want {
+			t.Errorf("got %q, want %q", got, test.want)
+		}
+	}
+}
+
 func TestPanelExplainsTheHighlightedSetting(t *testing.T) {
 	session := start(t, createOptions())
 
-	session.goTo("Shared folder")
+	session.goTo(sharedFolderTitle)
 	session.expectText(
-		"This folder on your host computer appears as ~/host-share inside the box",
+		"The one folder that your host computer and the box both use",
 		"Security: Programs in the box can read, change and delete everything in this folder",
 	)
 
@@ -98,12 +200,12 @@ func TestPanelExplainsTheHighlightedSetting(t *testing.T) {
 func TestOpeningASettingShowsItsEditor(t *testing.T) {
 	session := start(t, createOptions())
 
-	session.press("down", "down", "enter")
+	session.press("down", "enter", "down", "enter")
 	session.expectText("Release", "The version of the distribution", "> latest", "enter accept", "esc back without change")
 	session.expectNoText("Create box")
 
 	session.press("esc")
-	session.expectText("Create a new box", "> Release latest", "Create box")
+	session.expectText("System", "> Release latest", "esc back to the menu")
 }
 
 func TestConfirmingReturnsTheEditedDraft(t *testing.T) {
@@ -218,18 +320,17 @@ func TestEditModeLocksNameAndUser(t *testing.T) {
 	session.expectText(
 		"Change the settings of a box",
 		"Name demo (cannot be changed)",
-		"User anna (cannot be changed)",
-		"Forwarded ports 20000-20002",
+		"windows, graphics card, ports 20000-20002",
 		"Save and rebuild",
 	)
 
 	for _, title := range []string{"Name", "User"} {
 		session.goTo(title)
 		session.press("enter")
-		if session.model.editor != nil {
+		if session.openedEditor() != nil {
 			t.Errorf("%s can be opened in ModeEdit", title)
 		}
-		session.expectText("Note: This cannot be changed after the box has been created.")
+		session.expectText(title+" ", "(cannot be changed)", "Note: This cannot be changed after the box has been created.")
 	}
 
 	// The other settings stay editable, and confirming works as in ModeCreate.
@@ -291,7 +392,7 @@ func TestEditModeDoesNotSaveAValueThatAiboxDoesNotKnow(t *testing.T) {
 	options := editOptions()
 	options.Draft.Display = box.Display("vnc")
 	session := start(t, options)
-	session.expectText("Open windows on your desktop vnc")
+	session.expectText(`windows (unknown value "vnc")`)
 
 	session.goToConfirm()
 	session.press("enter")
@@ -316,8 +417,8 @@ func TestSetupModeHasNoNameAndChecksOnlyDefaults(t *testing.T) {
 	session.expectText(
 		"Default settings for new boxes",
 		"Choose once how new boxes start. Each box can still be set up differently.",
-		"> Distribution",
-		"Shared folder /home/anna/aibox/{name}",
+		"> System",
+		"Shared folder (host → box) ~/aibox/{name} → ~/host-share",
 		"Save defaults",
 	)
 	for _, shown := range session.model.settings {
@@ -349,8 +450,8 @@ func TestSetupModeRefusesInvalidDefaults(t *testing.T) {
 	session.expectText("The number of forwarded ports must be between 0 and 50")
 }
 
-// everyScreen visits the main menu with each row highlighted and every editor,
-// and calls check for each of these screens.
+// everyScreen visits the main menu and every submenu with each row highlighted, and
+// every editor, and calls check for each of these screens.
 func everyScreen(t *testing.T, options Options, width, height int, check func(screenName string, session *testSession)) {
 	session := start(t, options)
 	session.send(tea.WindowSizeMsg{Width: width, Height: height})
@@ -359,13 +460,18 @@ func everyScreen(t *testing.T, options Options, width, height int, check func(sc
 		session.model.highlighted = row
 		check("main menu", session)
 	}
-	for row, shown := range session.model.settings {
+	for _, shown := range withParts(session.model.settings) {
 		if shown.lockedIn(options.Mode) {
 			continue
 		}
-		session.model.highlighted = row
+		session.goTo(shown.title)
 		session.press("enter")
 		switch {
+		case shown.parts != nil:
+			for range shown.parts {
+				check("submenu "+shown.title, session)
+				session.press("down")
+			}
 		case shown.choices != nil:
 			for range shown.choices(options.Draft, options.Host) {
 				check("editor of "+shown.title, session)
@@ -382,7 +488,11 @@ func everyScreen(t *testing.T, options Options, width, height int, check func(sc
 			session.press("enter", "ctrl+s")
 			check("editor of "+shown.title, session)
 		}
-		session.press("esc")
+		// An input that was accepted has closed its editor already. In the main
+		// menu esc would ask whether to leave.
+		if session.model.editor != nil {
+			session.press("esc")
+		}
 	}
 }
 
@@ -418,7 +528,7 @@ func TestLongValuesAreShownInFull(t *testing.T) {
 
 	plain := styleCodes.ReplaceAllString(session.model.View().Content, "")
 	withoutLayout := strings.Join(strings.Fields(plain), "")
-	if !strings.Contains(withoutLayout, "/home/anna/projects/customers/a-customer-with-a-long-name/experiments/demo") {
+	if !strings.Contains(withoutLayout, "~/projects/customers/a-customer-with-a-long-name/experiments/demo→~/host-share") {
 		t.Errorf("the shared folder is not shown in full:\n%s", plain)
 	}
 }
@@ -441,6 +551,10 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 	x11.Draft.Name = "demo"
 	x11.Draft.Display = box.DisplayX11
 
+	// The same desktop, with a choice that is meant for a Wayland session.
+	x11WithWaylandChoice := x11
+	x11WithWaylandChoice.Draft.Display = box.DisplayWayland
+
 	// An NVIDIA card on a desktop that does not keep programs apart, with windows
 	// and the graphics card on: both settings speak of the devices that control
 	// monitors, besides SELinux and the untested marks.
@@ -460,7 +574,8 @@ func TestTheMainMenuFitsInto24Lines(t *testing.T) {
 		"create": createOptions(), "create with SELinux": fedoraDesktop,
 		"edit": editOptions(), "edit of a running box": runningBox, "setup": setupOptions(),
 		"create on KDE Plasma": kde, "create on an X11 desktop": x11,
-		"create with an NVIDIA card and windows": nvidiaWithWindows,
+		"create on an X11 desktop with the Wayland choice": x11WithWaylandChoice,
+		"create with an NVIDIA card and windows":           nvidiaWithWindows,
 	}
 	// The notes of the display setting depend on the desktop and on the choice,
 	// so every Wayland desktop that aibox tells apart is tried with every
@@ -515,6 +630,7 @@ func TestEscAsksBeforeItThrowsChangesAway(t *testing.T) {
 		if session.model.draft.GPU {
 			t.Fatal("the test did not change the setting")
 		}
+		session.press("esc") // leaves the submenu
 
 		// One key too many must not lose the change.
 		session.press(leaveKey)
@@ -544,7 +660,7 @@ func TestEscAsksBeforeItThrowsChangesAway(t *testing.T) {
 func TestEscLeavesAtOnceWhenNothingWasChanged(t *testing.T) {
 	session := start(t, createOptions())
 	// Opening an editor and leaving it with esc changes nothing.
-	session.open("Shared folder")
+	session.open(sharedFolderTitle)
 	session.press("esc")
 
 	session.press("esc")
@@ -615,27 +731,27 @@ func TestTheSharedFolderSaysThatItsSELinuxLabelChanges(t *testing.T) {
 	withSELinux := createOptions()
 	withSELinux.Host.SELinuxEnforcing = true
 	session := start(t, withSELinux)
-	session.goTo("Shared folder")
+	session.goTo(sharedFolderTitle)
 	session.expectText("changes its SELinux label for good")
 
 	// A host without SELinux has no labels to speak of.
 	session = start(t, createOptions())
-	session.goTo("Shared folder")
+	session.goTo(sharedFolderTitle)
 	session.expectNoText("SELinux label")
 }
 
 func TestAWindowThatIsTooSmallSaysSo(t *testing.T) {
 	session := start(t, createOptions())
 
-	// Without blank lines the main menu just fits into 22 lines.
-	session.send(tea.WindowSizeMsg{Width: 80, Height: 22})
+	// Without blank lines the main menu just fits into 15 lines.
+	session.send(tea.WindowSizeMsg{Width: 80, Height: 15})
 	session.expectText("Create box", "esc cancel")
-	if height := len(session.lines()); height > 22 {
+	if height := len(session.lines()); height > 15 {
 		t.Errorf("the screen is %d lines high", height)
 	}
 
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 12})
-	session.expectText("This window is too small to show the settings. Please make it at least 22 lines high")
+	session.expectText("This window is too small to show the settings. Please make it at least 15 lines high")
 	session.expectNoText("Distribution")
 
 	session.send(tea.WindowSizeMsg{Width: 80, Height: 24})

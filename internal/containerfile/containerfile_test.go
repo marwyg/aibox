@@ -11,6 +11,7 @@ import (
 
 	"github.com/marwyg/aibox/internal/agents"
 	"github.com/marwyg/aibox/internal/box"
+	"github.com/marwyg/aibox/internal/distro"
 	"github.com/marwyg/aibox/internal/host"
 )
 
@@ -66,6 +67,13 @@ func minimalBox() box.Box {
 	}
 }
 
+// withDistribution returns the box with another distribution, so that comparing the
+// golden files shows what differs between two of them.
+func withDistribution(changedBox box.Box, distribution distro.Distro) box.Box {
+	changedBox.ChangeDistribution(distribution)
+	return changedBox
+}
+
 func TestGenerateMatchesGoldenFiles(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -75,6 +83,8 @@ func TestGenerateMatchesGoldenFiles(t *testing.T) {
 	}{
 		{"recommended box with systemd, display and GPU", openBox(), waylandHost(), "open.Containerfile"},
 		{"minimal box without systemd, display and GPU", minimalBox(), serverHost(), "minimal.Containerfile"},
+		{"recommended box with Ubuntu", withDistribution(openBox(), distro.Ubuntu{}), waylandHost(), "ubuntu.Containerfile"},
+		{"recommended box with Debian", withDistribution(openBox(), distro.Debian{}), waylandHost(), "debian.Containerfile"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

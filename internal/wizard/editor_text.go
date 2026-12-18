@@ -21,15 +21,29 @@ type textEditor struct {
 }
 
 func newTextEditor(opened setting, draft box.Box, options Options, window screen) (textEditor, tea.Cmd) {
+	input := newTextInput(opened.editableText(draft))
+	setInputWidth(&input, textInputWidth(window))
+	startBlinking := input.Focus()
+
+	return textEditor{setting: opened, options: options, input: input}, startBlinking
+}
+
+// newTextInput returns a field for one line of text that holds the given text.
+func newTextInput(text string) textinput.Model {
 	input := textinput.New()
 	// The default styles assume a dark terminal. Without colours of its own, the
 	// field uses the colours of the terminal and is readable everywhere.
 	input.SetStyles(textinput.Styles{Cursor: textinput.CursorStyle{Blink: true}})
-	input.SetWidth(textInputWidth(window))
-	input.SetValue(opened.editableText(draft))
-	startBlinking := input.Focus()
+	input.SetValue(text)
+	return input
+}
 
-	return textEditor{setting: opened, options: options, input: input}, startBlinking
+// setInputWidth changes how many columns the text of a field may use.
+func setInputWidth(input *textinput.Model, width int) {
+	input.SetWidth(width)
+	// The field works out which part of a long text fits into its width only
+	// when the cursor is set, so the cursor is set to where it already is.
+	input.SetCursor(input.Position())
 }
 
 // textInputWidth leaves room for the prompt in front of the text and for the
@@ -41,10 +55,7 @@ func textInputWidth(window screen) int {
 func (shownEditor textEditor) update(message tea.Msg, draft *box.Box) (editor, tea.Cmd) {
 	switch message := message.(type) {
 	case tea.WindowSizeMsg:
-		shownEditor.input.SetWidth(textInputWidth(screen{width: message.Width, height: message.Height}))
-		// The field works out which part of a long text fits into its width only
-		// when the cursor is set, so the cursor is set to where it already is.
-		shownEditor.input.SetCursor(shownEditor.input.Position())
+		setInputWidth(&shownEditor.input, textInputWidth(screen{width: message.Width, height: message.Height}))
 		return shownEditor, nil
 	case tea.KeyPressMsg:
 		switch message.String() {

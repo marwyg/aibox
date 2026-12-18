@@ -32,12 +32,16 @@ func (session *testSession) send(message tea.Msg) {
 	session.model = next.(model)
 }
 
+// sharedFolderTitle is the title under which the menu shows the shared folder.
+const sharedFolderTitle = "Shared folder (host → box)"
+
 // namedKeys are the keys that press knows, under the names Bubble Tea gives them.
 var namedKeys = map[string]tea.KeyPressMsg{
 	"enter":  {Code: tea.KeyEnter},
 	"esc":    {Code: tea.KeyEscape},
 	"up":     {Code: tea.KeyUp},
 	"down":   {Code: tea.KeyDown},
+	"tab":    {Code: tea.KeyTab},
 	"ctrl+c": {Code: 'c', Mod: tea.ModCtrl},
 	"ctrl+r": {Code: 'r', Mod: tea.ModCtrl},
 	"ctrl+s": {Code: 's', Mod: tea.ModCtrl},
@@ -71,30 +75,64 @@ func (session *testSession) typeText(text string) {
 	}
 }
 
-// goTo moves the highlight of the main menu to the setting with the given title.
+// goTo moves the highlight to the setting with the given title, in the main menu or
+// in the submenu that has it.
 func (session *testSession) goTo(title string) {
 	session.t.Helper()
 	for row, shown := range session.model.settings {
 		if shown.title == title {
+			session.closeSubmenu()
 			session.model.highlighted = row
+			return
+		}
+		for partRow, part := range shown.parts {
+			if part.title != title {
+				continue
+			}
+			opened, isOpen := session.model.editor.(submenu)
+			if !isOpen || opened.setting.title != shown.title {
+				session.closeSubmenu()
+				session.model.highlighted = row
+				session.press("enter")
+				opened = session.model.editor.(submenu)
+			}
+			opened.highlighted = partRow
+			session.model.editor = opened
 			return
 		}
 	}
 	session.t.Fatalf("the menu has no setting %q", title)
 }
 
-// open moves to a setting of the main menu and opens its editor.
+// closeSubmenu goes back to the main menu when a submenu is shown.
+func (session *testSession) closeSubmenu() {
+	if _, isOpen := session.model.editor.(submenu); isOpen {
+		session.press("esc")
+	}
+}
+
+// openedEditor returns the editor that is shown, or nil when that is the main menu
+// or a submenu.
+func (session *testSession) openedEditor() editor {
+	if opened, isOpen := session.model.editor.(submenu); isOpen {
+		return opened.editor
+	}
+	return session.model.editor
+}
+
+// open moves to a setting and opens its editor.
 func (session *testSession) open(title string) {
 	session.t.Helper()
 	session.goTo(title)
 	session.press("enter")
-	if session.model.editor == nil {
+	if session.openedEditor() == nil {
 		session.t.Fatalf("pressing enter on %q opened no editor", title)
 	}
 }
 
 // goToConfirm moves the highlight of the main menu to the confirm action.
 func (session *testSession) goToConfirm() {
+	session.closeSubmenu()
 	session.model.highlighted = session.model.confirmRow()
 }
 

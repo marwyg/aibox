@@ -29,6 +29,12 @@ only:
   the Intel card of an Arrow Lake processor (driver "i915"). Vulkan was used in a box there,
   also for a window.
 
+Most of the boxes there were based on Fedora. Boxes with Ubuntu 26.04 and Debian 13 passed
+`scripts/host-test.sh` on the computers with GNOME, with KDE Plasma and with the Intel card; windows
+through X11 were tried with Ubuntu on GNOME and with both on KDE Plasma. A box with Debian 12 was
+tried by hand. Ubuntu and Debian boxes were not tried with AMD or NVIDIA cards, and no older release
+of Ubuntu was tried.
+
 Settings and file formats may still change, and some things are not built yet (see
 [Known limits](#known-limits)).
 
@@ -39,14 +45,14 @@ settings menu, in `aibox doctor` or in [docs/SECURITY.md](SECURITY.md), it marks
 statement with the word **untested**. If you have such a computer, run
 `scripts/host-test.sh` and report what it says; that is how a mark goes away.
 
-Linux only. Fedora is the first supported distribution inside a box; the host can be any Linux
+Linux only. A box can be based on Fedora, Ubuntu or Debian; the host can be any Linux
 with podman 5 or newer (aibox is tested with podman 5.7, 5.8 and 6.2). `aibox doctor` tells you when your
 podman is too old.
 
 ## What you get
 
-- **A settings menu that starts closed.** `aibox create` shows one menu with every setting and
-  its current value. Out of the box, nothing that opens a box up is switched on: no windows on
+- **A settings menu that starts closed.** `aibox create` shows one menu that sums up every setting;
+  related ones are grouped in a submenu. Out of the box, nothing that opens a box up is switched on: no windows on
   your desktop, no graphics card, no forwarded ports, no AI agent. Switch on what you need, or
   just confirm. A box can get more later: `aibox edit` changes its settings and builds it
   again, and its home directory is kept.
@@ -58,6 +64,7 @@ podman is too old.
 - **A normal Linux system.** systemd, manual pages, an editor, git, a compiler and the usual
   command-line tools are installed. Your user in the box has your name and passwordless sudo.
 - **One shared folder per box.** `~/aibox/<box>/` on your host computer is `~/host-share` in the box.
+  Both can be changed under "Shared folder" in the menu.
 - **Windows and the graphics card, if you want them.** Switched on, programs in the box can
   open windows on your desktop and use your graphics card.
 - **Forwarded ports, if you want them.** Say how many ports a box should get, and aibox picks
@@ -203,16 +210,41 @@ aibox create worker --yes --from no-desktop.toml
 ```
 
 The settings are `distribution`, `release`, `systemd`, `packages`, `agents` (the names from
-`agents.toml`, for example `["claude-code"]`), `user`, `display` (`"off"`, `"wayland"`,
-`"wayland+x11"` or `"x11"`), `gpu`, `port_count` and `memory_limit_gb` (0 for no limit). A `name` in the file is used when you give
+`agents.toml`, for example `["claude-code"]`), `user`, `shared_folder_name` (the name of the
+shared folder in the box), `display` (`"off"`, `"wayland"`, `"wayland+x11"` or `"x11"`), `gpu`,
+`port_count` and `memory_limit_gb` (0 for no limit). A `name` in the file is used when you give
 none on the command line. A file with a setting that aibox does not know, such as a misspelled
 one, is refused, so that a typo never gives you a more open box than you asked for. The shared
-folder and the ports are never taken from the file: every box gets its own.
+folder on your host computer and the ports are never taken from the file: every box gets its own.
 
-`packages` replaces the whole list of your defaults, so a file that adds one package must list
+A file that changes only the `distribution` gets the usual release and packages of that
+distribution. `packages` replaces the whole list of your defaults, so a file that adds one package must list
 the others too; copying the list from your `defaults.toml` is the easiest way. The `box.toml`
 of an existing box (see below) shows the format; give the new box a name on the command line
 when you use one.
+
+## Fedora, Ubuntu or Debian in the box
+
+Choose the distribution under "System" in the menu. It does not have to be the one of your host
+computer. All boxes come with about the same programs; these are the differences:
+
+- `latest` is the newest release of Fedora. For Ubuntu it is the newest release with long-term
+  support, at the moment 26.04, and for Debian the stable release, at the moment 13. You can enter
+  another number, such as `24.04`.
+- An Ubuntu or Debian box has no list of available packages when it is new. Run `sudo apt update` once
+  before your first `sudo apt install`.
+- Ubuntu and Debian call the program `fd` `fdfind`.
+- On Ubuntu, `add-apt-repository`, which adds a PPA, is not installed. Its package
+  `software-properties-common` brings a service that cannot run in a box, and every `apt`
+  command then waits for it and ends with "Error: Timeout was reached". The packages are
+  installed all the same. If you need it, `sudo rm /etc/apt/apt.conf.d/20packagekit` after
+  installing it stops the waiting.
+- If you add an agent of your own in `agents.toml`, name its packages for each distribution you
+  use: `packages = { fedora = ["pipx"], ubuntu = ["pipx"], debian = ["pipx"] }`.
+
+You can change the distribution of an existing box with `aibox edit`. The home directory is kept,
+but programs in it that were built for the old distribution may no longer run. A new box is the
+safer way.
 
 ## What survives what
 
@@ -223,7 +255,7 @@ when you use one.
 | `aibox delete` | kept | **lost** | **lost** | **lost** |
 
 "Everything else" is all that lies outside the home directory and the shared folder: packages
-installed by hand with `sudo dnf install`, changed files in `/etc`, services you enabled, and
+installed by hand with `sudo dnf install` or `sudo apt install`, changed files in `/etc`, services you enabled, and
 the data of services, for example of a database in `/var/lib`. `aibox edit` and `aibox rebuild`
 replace the box with a newly built one, and only the home directory and the shared folder are
 carried over. Both also stop a running box, which ends every program in it.
@@ -232,6 +264,11 @@ carried over. Both also stop a running box, which ends every program in it.
 - What you install into your home directory is kept, for example Python packages installed with
   `pip install --user`, or tools that install themselves into `~/.local`.
 - Keep data that matters, such as a database, in the home directory or in the shared folder.
+
+If you give the shared folder another name in an existing box, your files are in the folder with
+the new name. An empty folder with the old name stays behind in the home directory of the box.
+It is no longer shared: files that a program still writes there do not reach your host computer.
+Remove it with `sudo rmdir ~/host-share`.
 
 ## AI agents
 
@@ -378,15 +415,15 @@ existing box gets that change the next time you run `aibox rebuild` for it.
    chose another place. Files that were created as root inside a box cannot be deleted by your
    user directly; `podman unshare rm -rf <folder>` removes them.
 
-4. Give back the disk space that podman still holds. aibox does not remove the Fedora image that
-   every box is built from, because other containers of yours may use it:
+4. Give back the disk space that podman still holds. aibox does not remove the images of Fedora,
+   Ubuntu and Debian that boxes are built from, because other containers of yours may use them:
 
    ```
-   podman rmi registry.fedoraproject.org/fedora:latest
+   podman rmi registry.fedoraproject.org/fedora:latest docker.io/library/ubuntu:latest docker.io/library/debian:latest
    podman image prune
    ```
 
-   If you chose another Fedora release for a box, the image ends with that release in place
+   If you chose another release for a box, the image ends with that release in place
    of `latest`; `podman images` lists what is there.
 
    If podman answers that an image is still in use, a build that was stopped with ctrl+c has
@@ -442,7 +479,7 @@ To see the podman commands as they run, add `--verbose` to any command, for exam
   cannot be set up inside a container.
 - Not built yet: audio, forwarding ports from a box to servers that listen on `localhost` of
   your host computer, running containers inside a box, network restrictions, CPU limits,
-  distributions other than Fedora.
+  distributions other than Fedora, Ubuntu and Debian.
 - aibox has been tested with real containers on four computers only, one with GNOME, one
   with KDE Plasma and two with Hyprland (see [What is tested](#what-is-tested)). `scripts/host-test.sh` checks the real behaviour on your host computer;
   please run it and report what fails.
@@ -455,13 +492,16 @@ make update-golden  # rewrite the expected Containerfiles and podman arguments a
 scripts/host-test.sh  # end-to-end test with real podman, on a real desktop
 ```
 
-On GitHub, every push and every pull request runs `make check`, checks that `go.mod` is tidy,
+On GitHub, every push to `main` or `dev` and every pull request runs `make check`, checks that `go.mod` is tidy,
 and looks for known vulnerabilities in the libraries aibox uses. It also creates a real box, and
 builds the packages and installs them on Fedora and Ubuntu
 ([.github/workflows/check.yml](../.github/workflows/check.yml)).
 
-To release a version, wait until these checks have passed for the commit, then tag it and push
-the tag:
+New work is collected on the branch `dev`. `main` is what was released last, so that the README
+on GitHub describes the aibox that people can install.
+
+To release a version, merge `dev` into `main` with a pull request and wait until the checks have
+passed for `main`. Then tag that commit and push the tag:
 
 ```
 git tag v0.1.0

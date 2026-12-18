@@ -20,6 +20,10 @@
 # installed; go is not needed then. Without it the script builds aibox from this
 # folder and tests that.
 #
+# AIBOX_TEST_DISTRIBUTION is the distribution of the test box: fedora,
+# ubuntu or debian.
+# Without it the box gets the one of your defaults.
+#
 # AIBOX_TEST_DISPLAY sets the display setting of the test box: off, wayland,
 # wayland+x11 or x11. Without it the box gets "wayland" on a Wayland desktop, "x11"
 # on an X11 desktop, and "off" when there is no desktop session.
@@ -107,9 +111,12 @@ if ls /dev/dri/renderD* >/dev/null 2>&1 || [ -e /proc/driver/nvidia/version ]; t
 fi
 settings_file="$(mktemp)"
 {
+	[ -n "${AIBOX_TEST_DISTRIBUTION:-}" ] && echo "distribution = \"${AIBOX_TEST_DISTRIBUTION}\""
 	echo "display = \"${test_display}\""
 	echo "gpu = ${test_gpu}"
 	echo "port_count = 3"
+	# Not the usual name, to see that another one works.
+	echo "shared_folder_name = \"test-files\""
 	# Small, so that the check that goes beyond it does not take long.
 	echo "memory_limit_gb = 4"
 } > "$settings_file"
@@ -156,27 +163,42 @@ if [ "$systemd" = "true" ]; then
 	check "the first shell after starting has the runtime directory of systemd" test "$(in_box 'echo $XDG_RUNTIME_DIR')" = "/run/user/$(id -u)"
 fi
 check "the prompt shows (aibox)" sh -c "podman exec --user '$USER' '$container' bash -lic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
+check "the prompt shows (aibox) in a shell that is no login shell too" sh -c "podman exec --user '$USER' '$container' bash -ic 'echo \"\$PS1\"' 2>/dev/null | grep -q aibox"
 check "manual pages are installed" in_box 'man -w ls'
+
+check "programs in the box show the letters of all languages" test "$(in_box 'locale charmap')" = "UTF-8"
+if [ "$(setting distribution)" != "fedora" ]; then
+	# Installing a package says a lot about an Ubuntu or Debian box: whether it reaches the
+	# package sources, whether apt waits for a service that does not run (it then
+	# prints an error but succeeds), and whether cowsay, which both install in
+	# /usr/games, is found.
+	apt_output="$(in_box 'sudo apt-get update && sudo apt-get install -y cowsay && cowsay moo' 2>&1)"
+	if [ $? -eq 0 ] && ! echo "$apt_output" | grep -q '^E\(rror\)\?:'; then
+		pass "apt installs a package without errors, and the program is found"
+	else
+		fail "apt installs a package without errors, and the program is found" "$(echo "$apt_output" | tail -n 8)"
+	fi
+fi
 
 echo
 echo "== Shared folder"
 echo "from the host" > "${shared_folder}/host-file"
-check "a file created on the host is visible in the box" in_box 'grep -q "from the host" ~/host-share/host-file'
-check "the box can create files in the shared folder" in_box 'echo "from the box" > ~/host-share/box-file'
+check "a file created on the host is visible in the box" in_box 'grep -q "from the host" ~/test-files/host-file'
+check "the box can create files in the shared folder" in_box 'echo "from the box" > ~/test-files/box-file'
 check "a file created in the box belongs to you on the host" test "$(stat -c %U "${shared_folder}/box-file" 2>&1)" = "$USER"
 check "your real home directory is not visible in the box" sh -c "! podman exec '$container' test -e '/home/$USER/.ssh' && ! podman exec '$container' test -e '$HOME/.bash_history'"
 
 echo
 echo "== Isolation"
 # Root in the box must be an unprivileged id on this computer, not you and not root.
-in_box 'sudo touch ~/host-share/root-file'
+in_box 'sudo touch ~/test-files/root-file'
 owner_of_root_file="$(stat -c %u "${shared_folder}/root-file" 2>&1)"
 if [ "$owner_of_root_file" != "0" ] && [ "$owner_of_root_file" != "$(id -u)" ]; then
 	pass "a file created by root in the box belongs to an unprivileged id here (${owner_of_root_file})"
 else
 	fail "a file created by root in the box belongs to an unprivileged id here" "owner: ${owner_of_root_file}"
 fi
-in_box 'sudo rm ~/host-share/root-file'
+in_box 'sudo rm ~/test-files/root-file'
 check "the box has its own process list" test "$(podman exec "$container" sh -c 'ls -d /proc/[0-9]* | wc -l')" -lt "$(ls -d /proc/[0-9]* | wc -l)"
 check "the box does not see the environment of this computer" sh -c "! podman exec '$container' printenv XDG_SESSION_ID"
 # /dev/dri/card* belong to every graphics card, /dev/nvidia-modeset to NVIDIA's
@@ -204,6 +226,23 @@ else
 fi
 echo "info  SELinux label of the box: $(podman exec "$container" cat /proc/1/attr/current 2>&1 | tr -d '\0')"
 echo "info  the name host.containers.internal in the box: $(in_box 'getent hosts host.containers.internal' 2>&1 || echo 'not known')"
+
+echo
+echo "== systemd"
+if [ "$systemd" = "true" ]; then
+	# This comes before the limits: the check there ends a program because it uses
+	# too much memory, and systemd 259 can count that as a failure.
+	state="$(in_box 'systemctl is-system-running --wait' 2>&1)"
+	if [ "$state" = "running" ]; then
+		pass "systemd has booted, and no service has failed"
+	else
+		# "degraded" means that at least one service has failed.
+		fail "systemd has booted, and no service has failed" "${state}: $(in_box 'systemctl --failed --no-pager --no-legend' 2>&1)"
+	fi
+	check "the user service manager is running" in_box 'systemctl --user is-system-running --wait || systemctl --user status >/dev/null'
+else
+	skip "systemd (switched off for this box)"
+fi
 
 echo
 echo "== Limits"
@@ -274,21 +313,6 @@ if [ "${port_count:-0}" -gt 0 ]; then
 	check "the ports are bound to 127.0.0.1 only" sh -c "podman port '$container' | grep -q '127.0.0.1:${first_port}' && ! podman port '$container' | grep -v -- '-> 127.0.0.1:'"
 else
 	skip "forwarded ports (the box has none)"
-fi
-
-echo
-echo "== systemd"
-if [ "$systemd" = "true" ]; then
-	state="$(in_box 'systemctl is-system-running --wait' 2>&1)"
-	if [ "$state" = "running" ] || [ "$state" = "degraded" ]; then
-		pass "systemd has booted (${state})"
-		[ "$state" = "degraded" ] && in_box 'systemctl --failed --no-pager' | sed 's/^/      /'
-	else
-		fail "systemd has booted" "$state"
-	fi
-	check "the user service manager is running" in_box 'systemctl --user is-system-running --wait || systemctl --user status >/dev/null'
-else
-	skip "systemd (switched off for this box)"
 fi
 
 echo
@@ -383,10 +407,12 @@ echo
 echo "== Stop, rebuild, keep the home directory"
 check "aibox stop" "$aibox" stop "$box_name"
 check "aibox list shows the box as stopped" sh -c "'$aibox' list | grep '$box_name' | grep -q stopped"
+# The home directory of the box has no folder of this name yet, unlike in a new box.
+sed -i 's/^shared_folder_name = .*/shared_folder_name = "renamed-files"/' "$box_file"
 check "aibox rebuild" "$aibox" rebuild "$box_name"
 check "aibox start after rebuild" "$aibox" start "$box_name"
 check "the home directory survived the rebuild" in_box 'test -e ~/.aibox-selftest'
-check "the shared folder survived the rebuild" in_box 'test -e ~/host-share/box-file'
+check "the shared folder survived the rebuild, under its new name in the box" in_box 'test -e ~/renamed-files/box-file'
 
 trap - EXIT
 cleanup

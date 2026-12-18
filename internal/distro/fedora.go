@@ -65,6 +65,15 @@ func (Fedora) RequiredPackages(features Features) []string {
 	return packages
 }
 
+func (Fedora) SystemAccountNames() []string {
+	return []string{
+		"adm", "audio", "bin", "cdrom", "clock", "daemon", "dbus", "dialout", "disk",
+		"floppy", "ftp", "games", "halt", "input", "kmem", "kvm", "lock", "lp", "mail",
+		"man", "mem", "nobody", "operator", "polkitd", "render", "sgx", "shutdown",
+		"sync", "sys", "tape", "tss", "tty", "users", "utmp", "video", "wheel",
+	}
+}
+
 // SetupSteps runs before the packages are installed because it changes how dnf
 // installs them.
 func (Fedora) SetupSteps() []SetupStep {
@@ -86,6 +95,8 @@ func (Fedora) SetupSteps() []SetupStep {
 		},
 	}
 }
+
+func (Fedora) FinishingSteps() []SetupStep { return nil }
 
 func (Fedora) InstallCommand() string { return "dnf install -y" }
 

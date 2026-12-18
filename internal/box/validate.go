@@ -32,6 +32,11 @@ var (
 	userNamePattern    = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 	releasePattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9.]{0,19}$`)
 	packageNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]*$`)
+
+	// One folder directly in the home directory, and not a hidden one: those hold
+	// the settings and logins of the programs in the box, which the shared folder
+	// would cover up and write to the host instead.
+	sharedFolderNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 )
 
 // ValidateName checks a box name. The name is used as the hostname of the box,
@@ -59,7 +64,7 @@ func NameTakenError(name string) error {
 func Problems(resolvedBox Box, hostFacts host.Host) []string {
 	checks := []error{
 		ValidateName(resolvedBox.Name),
-		validateUser(resolvedBox.User),
+		validateUser(resolvedBox.User, resolvedBox.Distribution),
 		validateSharedFolder(resolvedBox.SharedFolder, hostFacts.HomeDirectories()...),
 		validateFirstPort(resolvedBox),
 	}
@@ -78,7 +83,7 @@ func DefaultsProblems(defaults Box, hostFacts host.Host) []string {
 	sampleBox = Resolve(sampleBox, hostFacts)
 
 	checks := []error{
-		validateUser(sampleBox.User),
+		validateUser(sampleBox.User, sampleBox.Distribution),
 		validateSharedFolder(sampleBox.SharedFolder, hostFacts.HomeDirectories()...),
 		validateSharedFolderOfDefaults(defaults.SharedFolder),
 	}
@@ -105,6 +110,7 @@ func validateCommonSettings(draftOrBox Box) []error {
 	return []error{
 		validateDistribution(draftOrBox.Distribution, draftOrBox.Release),
 		validatePackages(draftOrBox.Packages),
+		validateSharedFolderName(draftOrBox.SharedFolderName),
 		validateDisplay(draftOrBox.Display),
 		validatePortCount(draftOrBox.PortCount),
 		validateMemoryLimit(draftOrBox.MemoryLimitGB),
@@ -151,6 +157,15 @@ func validatePackages(packages []string) error {
 	return nil
 }
 
+func validateSharedFolderName(name string) error {
+	if name != "" && !sharedFolderNamePattern.MatchString(name) {
+		return fmt.Errorf("the name %q for the shared folder in the box is not usable; use one name without "+
+			"slashes, such as %q, made of letters, digits, dots, hyphens and underscores, start with a letter "+
+			"or a digit, and use at most 64 characters", name, DefaultSharedFolderName)
+	}
+	return nil
+}
+
 func validateDisplay(display Display) error {
 	switch display {
 	case DisplayOff, DisplayWayland, DisplayWaylandAndX11, DisplayX11:
@@ -187,17 +202,9 @@ func validateFirstPort(resolvedBox Box) error {
 	return nil
 }
 
-// systemAccountNames are users and groups that exist in a freshly installed
-// system. Creating the box user, or its group of the same name, under one of these
-// names would fail while the box image is built.
-var systemAccountNames = []string{
-	"adm", "audio", "bin", "cdrom", "clock", "daemon", "dbus", "dialout", "disk",
-	"floppy", "ftp", "games", "halt", "input", "kmem", "kvm", "lock", "lp", "mail",
-	"man", "mem", "nobody", "operator", "polkitd", "render", "sgx", "shutdown",
-	"sync", "sys", "tape", "tss", "tty", "users", "utmp", "video", "wheel",
-}
-
-func validateUser(user string) error {
+// validateUser checks the name of the box user. Which names the system already uses
+// depends on the distribution.
+func validateUser(user, distributionName string) error {
 	if user == "root" {
 		return errors.New("the box user cannot be root: the box needs a normal user " +
 			"that matches your user on your host computer")
@@ -205,6 +212,10 @@ func validateUser(user string) error {
 	if !userNamePattern.MatchString(user) {
 		return fmt.Errorf("the user name %q is not usable; use lowercase letters, digits, hyphens and underscores, "+
 			"start with a letter or an underscore, and use at most 32 characters", user)
+	}
+	var systemAccountNames []string
+	if distribution, known := distro.Find(distributionName); known {
+		systemAccountNames = distribution.SystemAccountNames()
 	}
 	if slices.Contains(systemAccountNames, user) || strings.HasPrefix(user, "systemd-") {
 		return fmt.Errorf("the user name %q is already used by the system inside the box; choose another one", user)

@@ -17,8 +17,8 @@ func newListCommand(app *App) *cobra.Command {
 		Long: "Show all boxes with their state, forwarded ports and shared folder.\n\n" +
 			"STATE is \"running\", \"stopped\", or \"not built\" for a box whose build failed\n" +
 			"(`aibox rebuild` builds it again). PORTS are the ports on your host computer that lead to\n" +
-			"the same ports in the box. SHARED FOLDER is the folder that appears as ~/host-share\n" +
-			"inside the box.",
+			"the same ports in the box. SHARED FOLDER is the folder on your host computer\n" +
+			"that the box can use as well.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return app.list()

@@ -1,6 +1,7 @@
 // Package wizard shows the interactive menu in which the user chooses the settings
 // of a box. It looks like the Arch Linux installer: one main menu lists every
-// setting with its current value, and the user opens a setting to change it. Every
+// setting with its current value, some of them grouped in submenus, and the user
+// opens a setting to change it. Every
 // setting already has a value, so the user can also confirm right away.
 //
 // The package has one entry point, Run. Inside, the files are:
@@ -10,7 +11,7 @@
 //	check.go     what is wrong with a draft, using the rules of package box
 //	model.go     the main menu: which row is highlighted, which keys do what
 //	view.go      how the main menu is drawn
-//	editor*.go   the four small screens that change one setting
+//	editor*.go   the screens that change one setting, and the submenu
 //	layout.go    colours and text wrapping shared by all screens
 package wizard
 

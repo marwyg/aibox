@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/marwyg/aibox/internal/distro"
 	"github.com/marwyg/aibox/internal/host"
 )
 
@@ -56,6 +57,50 @@ func TestPodmanObjectNames(t *testing.T) {
 	for got, want := range checks {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestTheSharedFolderCanHaveAnotherNameInTheBox(t *testing.T) {
+	for _, test := range []struct{ name, wantInBox, wantForUser string }{
+		{"", "/home/anna/host-share", "~/host-share"},
+		{"projects", "/home/anna/projects", "~/projects"},
+	} {
+		box := Box{User: "anna", SharedFolderName: test.name}
+		if got := box.SharedFolderInBox(); got != test.wantInBox {
+			t.Errorf("name %q: the shared folder is at %q, want %q", test.name, got, test.wantInBox)
+		}
+		if got := box.SharedFolderInBoxForUser(); got != test.wantForUser {
+			t.Errorf("name %q: the user reads %q, want %q", test.name, got, test.wantForUser)
+		}
+	}
+}
+
+func TestValidateChecksTheNameOfTheSharedFolderInTheBox(t *testing.T) {
+	validate := func(name string) error {
+		resolvedBox := validBox()
+		resolvedBox.SharedFolderName = name
+		return Validate(resolvedBox, testHost())
+	}
+	for _, name := range []string{"", "host-share", "projects", "Work_2", "web.shop"} {
+		if err := validate(name); err != nil {
+			t.Errorf("%q should be accepted, got: %v", name, err)
+		}
+	}
+	for description, name := range map[string]string{
+		"the home directory itself":               ".",
+		"a folder outside the home directory":     "../../etc",
+		"a full path":                             "/etc",
+		"a folder in a folder":                    "work/webshop",
+		"a hidden folder with logins":             ".ssh",
+		"a colon, which podman takes apart":       "work:ro",
+		"a space, which the Containerfile splits": "my work",
+		"shell characters":                        "$(reboot)",
+		"a line break":                            "work\nRUN reboot",
+		"a name that is too long":                 strings.Repeat("a", 65),
+	} {
+		if err := validate(name); err == nil || !strings.Contains(err.Error(), "for the shared folder in the box") {
+			t.Errorf("%s: %q should be refused, got: %v", description, name, err)
 		}
 	}
 }
@@ -551,9 +596,41 @@ func TestPortRange(t *testing.T) {
 }
 
 func TestValidateRefusesUserNamesThatAreGroupsOfTheSystem(t *testing.T) {
-	for _, user := range []string{"wheel", "users", "tty", "audio", "video"} {
-		if err := validateUser(user); err == nil {
-			t.Errorf("%q should be refused: a group of that name exists in the box", user)
+	for distribution, users := range map[string][]string{
+		"fedora": {"wheel", "users", "tty", "audio", "video"},
+		"ubuntu": {"sudo", "users", "tty", "backup", "www-data"},
+		"debian": {"sudo", "users", "tty", "backup", "www-data"},
+	} {
+		for _, user := range users {
+			if err := validateUser(user, distribution); err == nil {
+				t.Errorf("%s: %q should be refused: a group of that name exists in the box", distribution, user)
+			}
 		}
+	}
+	// A name is only taken where it exists. Boxes that use it must stay valid.
+	if err := validateUser("backup", "fedora"); err != nil {
+		t.Errorf("fedora has no account named backup, but: %v", err)
+	}
+	// The Ubuntu image has this user, but aibox removes it.
+	if err := validateUser("ubuntu", "ubuntu"); err != nil {
+		t.Errorf("a box user named ubuntu should be accepted, got: %v", err)
+	}
+}
+
+func TestChangingTheDistributionStartsFromItsDefaults(t *testing.T) {
+	ubuntu := distro.Ubuntu{}
+	draft := Box{Distribution: "fedora", Release: "43", Packages: []string{"git"}, GPU: true}
+
+	draft.ChangeDistribution(ubuntu)
+	want := Box{Distribution: "ubuntu", Release: ubuntu.DefaultRelease(), Packages: ubuntu.DefaultPackages(), GPU: true}
+	if !reflect.DeepEqual(draft, want) {
+		t.Errorf("\n got %+v\nwant %+v", draft, want)
+	}
+
+	// Choosing it again must not throw the user's own list away.
+	draft.Release, draft.Packages = "24.04", []string{"git"}
+	draft.ChangeDistribution(ubuntu)
+	if draft.Release != "24.04" || len(draft.Packages) != 1 {
+		t.Errorf("choosing the same distribution again changed the draft: %+v", draft)
 	}
 }

@@ -536,6 +536,25 @@ func TestCreateWithoutForwardedPorts(t *testing.T) {
 	assertContains(t, test.output.String(), "Forwarded ports:  none")
 }
 
+func TestCreateWithAnotherNameForTheSharedFolderInTheBox(t *testing.T) {
+	test := newTestApp(t)
+	defaults := openDefaults(test.Host)
+	defaults.SharedFolderName = "projects"
+	if err := test.Store.SaveDefaults(defaults); err != nil {
+		t.Fatal(err)
+	}
+
+	test.mustRun(t, "create", "webshop", "--yes")
+
+	assertContains(t, test.lastCall(t, "create").String(), "/aibox/webshop:/home/anna/projects:Z")
+	assertContains(t, test.output.String(), "(inside the box: ~/projects)")
+	containerfile, err := os.ReadFile(test.Store.ContainerfilePath("webshop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, string(containerfile), "RUN mkdir /home/anna/projects ")
+}
+
 func TestCreateFillsInTheDefaultsWithoutChangingThem(t *testing.T) {
 	test := newTestApp(t)
 	defaults := openDefaults(test.Host)

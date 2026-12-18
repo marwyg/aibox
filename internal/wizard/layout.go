@@ -90,10 +90,24 @@ func wrap(text string, width int) string {
 }
 
 // wrapValue breaks the value of a setting into lines of at most the given width.
-// Values may also be broken after a slash, because a long folder path has no
-// spaces. Explanations are not: there "~/host-share" should stay in one piece.
+// A value that lists several things, such as "54 packages, user anna", is broken
+// after a comma, so that each of them stays in one piece. What is too long for a
+// line of its own is broken anywhere, also after a slash, because a long folder
+// path has no spaces.
 func wrapValue(value string, width int) string {
-	return lipgloss.Wrap(value, width, "/")
+	const separator = ", "
+	var lines []string
+	line := ""
+	for _, entry := range strings.SplitAfter(value, separator) {
+		// The space behind the comma may stand beyond the edge: it is cut off.
+		if line != "" && lipgloss.Width(strings.TrimRight(line+entry, " ")) > width {
+			lines = append(lines, strings.TrimRight(line, " "))
+			line = ""
+		}
+		line += entry
+	}
+	lines = append(lines, line)
+	return lipgloss.Wrap(strings.Join(lines, "\n"), width, "/")
 }
 
 // An explanation is what a screen tells the user about a setting or about one

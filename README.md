@@ -32,7 +32,7 @@ your local network. What aibox protects against, and what it does not, is descri
 
 This is the menu, with the settings a box has today:
 
-![The settings menu of aibox: one row per setting with its value, an explanation of the highlighted setting, and the actions "Save defaults" and "Cancel".](docs/images/menu.png)
+![The settings menu of aibox: one row for each group of settings with its value, an explanation of the highlighted row "Desktop, devices and ports" with a security note, and the actions "Create box" and "Cancel".](docs/images/menu.png)
 
 > **aibox is an alpha version.** It has run with real containers on four computers only:
 > one with Fedora 44, GNOME on Wayland and podman 5.8, one with Kubuntu 26.04, KDE Plasma on
@@ -81,7 +81,7 @@ aibox create untangle-git-spaghetti
 aibox create crack-rsa-crypthography
 ```
 
-A menu shows every setting with its value, and each one explains itself. The first time, aibox
+A menu sums up the settings of the box, and each one explains itself. The first time, aibox
 asks for your defaults first. Everything that makes a box less isolated is switched off at
 first. To get an AI agent installed, tick Claude Code, Antigravity CLI or OpenCode under "AI
 agents". Then confirm.

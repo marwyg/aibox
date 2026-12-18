@@ -15,7 +15,7 @@ func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {
 	hostFacts := waylandHost()
 	draft := openDefaults(hostFacts)
 
-	for _, checked := range allSettings(agents.Builtin()) {
+	for _, checked := range withParts(allSettings(agents.Builtin())) {
 		t.Run(checked.title, func(t *testing.T) {
 			if checked.title == "" || checked.description == "" {
 				t.Error("the title or the description is missing")
@@ -27,14 +27,21 @@ func TestEverySettingExplainsItselfAndCanBeEdited(t *testing.T) {
 			hasChoices := checked.choices != nil
 			hasToggles := checked.toggles != nil && checked.storeTicked != nil && checked.menuValue != nil
 			hasText := checked.editableText != nil && checked.storeText != nil && checked.menuValue != nil
+			hasFields := len(checked.fields) > 0 && checked.menuValue != nil
+			for _, field := range checked.fields {
+				if field.label == "" || field.description == "" || field.editableText == nil || field.storeText == nil {
+					t.Errorf("the field %q is incomplete", field.label)
+				}
+			}
+			hasParts := len(checked.parts) > 0 && checked.menuValue != nil
 			ways := 0
-			for _, has := range []bool{hasChoices, hasToggles, hasText} {
+			for _, has := range []bool{hasChoices, hasToggles, hasText, hasFields, hasParts} {
 				if has {
 					ways++
 				}
 			}
 			if ways != 1 {
-				t.Fatal("a setting must be edited in exactly one way: by choices, by ticking or by text")
+				t.Fatal("a setting must be edited in exactly one way: by choices, by ticking, by text, by several texts or in a submenu")
 			}
 			if checked.multiline && checked.defaultText == nil {
 				t.Error("a list needs a default to reset to")
@@ -168,6 +175,7 @@ func TestDisplayChoicesOnAHeadlessHostInTheWizard(t *testing.T) {
 	options.Host = headlessHost()
 	options.Draft = openDefaults(options.Host)
 	session := start(t, options)
+	session.goTo(box.DisplaySettingTitle)
 	session.expectText("Open windows on your desktop No")
 
 	session.open("Open windows on your desktop")
@@ -317,9 +325,10 @@ func TestSharedFolderValue(t *testing.T) {
 		draft  box.Box
 		wanted string
 	}{
-		{"fills in the home directory and the name", box.Box{Name: "web", SharedFolder: "~/aibox/{name}"}, "/home/anna/aibox/web"},
-		{"keeps the placeholder while there is no name", box.Box{SharedFolder: "~/aibox/{name}"}, "/home/anna/aibox/{name}"},
-		{"shows a full path as it is", box.Box{Name: "web", SharedFolder: "/srv/boxes/web"}, "/srv/boxes/web"},
+		{"fills in the name", box.Box{Name: "web", SharedFolder: "~/aibox/{name}"}, "~/aibox/web → ~/host-share"},
+		{"keeps the placeholder while there is no name", box.Box{SharedFolder: "~/aibox/{name}"}, "~/aibox/{name} → ~/host-share"},
+		{"shows a full path as it is", box.Box{Name: "web", SharedFolder: "/srv/boxes/web"}, "/srv/boxes/web → ~/host-share"},
+		{"shows another name in the box", box.Box{Name: "web", SharedFolder: "~/aibox/{name}", SharedFolderName: "projects"}, "~/aibox/web → ~/projects"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -330,20 +339,14 @@ func TestSharedFolderValue(t *testing.T) {
 	}
 }
 
-// otherDistribution is a second distribution for tests; aibox itself may know
-// only one.
-type otherDistribution struct{ distro.Fedora }
-
-func (otherDistribution) Name() string              { return "other" }
-func (otherDistribution) DefaultRelease() string    { return "stable" }
-func (otherDistribution) DefaultPackages() []string { return []string{"apt-utils"} }
-
 func TestChoosingAnotherDistributionStartsFromItsDefaults(t *testing.T) {
-	draft := box.Box{Distribution: "fedora", Release: "43", Packages: []string{"git"}}
+	session := start(t, createOptions())
+	session.open("Distribution")
+	session.expectText("> fedora (current) ubuntu debian")
+	session.press("down", "enter")
 
-	chooseDistribution(&draft, otherDistribution{})
-
-	if draft.Distribution != "other" || draft.Release != "stable" || !slices.Equal(draft.Packages, []string{"apt-utils"}) {
+	draft := session.model.draft
+	if draft.Distribution != "ubuntu" || !slices.Equal(draft.Packages, distro.Ubuntu{}.DefaultPackages()) {
 		t.Errorf("the draft was not switched to the other distribution: %+v", draft)
 	}
 }
@@ -366,6 +369,8 @@ func TestAnUnknownDistributionStaysVisible(t *testing.T) {
 	options := createOptions()
 	options.Draft.Distribution = "plan9"
 	session := start(t, options)
+	session.expectText("System plan9 latest")
+	session.goTo("Distribution")
 	session.expectText("Distribution plan9")
 
 	session.open("Distribution")
@@ -399,10 +404,20 @@ func TestChangingThePortCountForgetsThePickedPorts(t *testing.T) {
 	}
 }
 
+// withParts returns the settings, each submenu followed by the settings in it.
+func withParts(settings []setting) []setting {
+	var all []setting
+	for _, listed := range settings {
+		all = append(all, listed)
+		all = append(all, withParts(listed.parts)...)
+	}
+	return all
+}
+
 // findSetting returns the setting with the given title.
 func findSetting(t *testing.T, title string) setting {
 	t.Helper()
-	for _, candidate := range allSettings(agents.Builtin()) {
+	for _, candidate := range withParts(allSettings(agents.Builtin())) {
 		if candidate.title == title {
 			return candidate
 		}

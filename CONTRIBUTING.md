@@ -17,7 +17,8 @@ problem privately" on the same page, not into a public issue.
 2. Make one change per commit, and say in the commit message what was wrong and why the change
    fixes it, in plain words.
 3. Add or change tests with the code. A fix comes with a test that fails without it.
-4. Run `make check` before you open a pull request. It must pass; GitHub runs it again.
+4. Run `make check` before you open a pull request against the branch `dev`. It must pass;
+   GitHub runs it again.
 5. If your change touches what a box can reach, change [docs/SECURITY.md](docs/SECURITY.md)
    and the text that aibox shows for that setting in the same pull request.
 6. If you want to make boxes more secure, read the three questions in

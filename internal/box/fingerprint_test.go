@@ -15,16 +15,17 @@ func TestSettingsFingerprintTellsSettingsApart(t *testing.T) {
 
 	// Each of these is a change that the container only gets when it is built again.
 	for name, change := range map[string]func(*Box){
-		"graphics card off":  func(changed *Box) { changed.GPU = false },
-		"no windows":         func(changed *Box) { changed.Display = DisplayOff },
-		"no ports":           func(changed *Box) { changed.PortCount, changed.FirstPort = 0, 0 },
-		"other ports":        func(changed *Box) { changed.FirstPort = 20003 },
-		"another folder":     func(changed *Box) { changed.SharedFolder = "/home/anna/projects" },
-		"a package more":     func(changed *Box) { changed.Packages = []string{"git", "vim", "nginx"} },
-		"an agent":           func(changed *Box) { changed.Agents = []string{"claude-code"} },
-		"no systemd":         func(changed *Box) { changed.Systemd = false },
-		"another release":    func(changed *Box) { changed.Release = "43" },
-		"packages reordered": func(changed *Box) { changed.Packages = []string{"vim", "git"} },
+		"graphics card off":       func(changed *Box) { changed.GPU = false },
+		"no windows":              func(changed *Box) { changed.Display = DisplayOff },
+		"no ports":                func(changed *Box) { changed.PortCount, changed.FirstPort = 0, 0 },
+		"other ports":             func(changed *Box) { changed.FirstPort = 20003 },
+		"another folder":          func(changed *Box) { changed.SharedFolder = "/home/anna/projects" },
+		"another name in the box": func(changed *Box) { changed.SharedFolderName = "projects" },
+		"a package more":          func(changed *Box) { changed.Packages = []string{"git", "vim", "nginx"} },
+		"an agent":                func(changed *Box) { changed.Agents = []string{"claude-code"} },
+		"no systemd":              func(changed *Box) { changed.Systemd = false },
+		"another release":         func(changed *Box) { changed.Release = "43" },
+		"packages reordered":      func(changed *Box) { changed.Packages = []string{"vim", "git"} },
 	} {
 		changed := built
 		change(&changed)

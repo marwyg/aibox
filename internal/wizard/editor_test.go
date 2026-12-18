@@ -90,7 +90,7 @@ func TestTextEditorRefusesAnInvalidName(t *testing.T) {
 	session.typeText("Bad Name")
 	session.press("enter")
 
-	if session.model.editor == nil {
+	if session.openedEditor() == nil {
 		t.Fatal("the editor closed although the name is invalid")
 	}
 	session.expectText("This value cannot be used:", `The name "Bad Name" is not usable`)
@@ -116,7 +116,7 @@ func TestTextEditorRefusesANameThatIsTaken(t *testing.T) {
 	session.typeText("web")
 	session.press("enter")
 
-	if session.model.editor == nil {
+	if session.openedEditor() == nil {
 		t.Fatal("the editor closed although the name is taken")
 	}
 	session.expectText(`A box named "web" already exists; choose another name`)
@@ -124,7 +124,7 @@ func TestTextEditorRefusesANameThatIsTaken(t *testing.T) {
 	session.press("ctrl+u")
 	session.typeText("web2")
 	session.press("enter")
-	if session.model.editor != nil || session.model.draft.Name != "web2" {
+	if session.openedEditor() != nil || session.model.draft.Name != "web2" {
 		t.Errorf("the free name was not accepted; the name is %q", session.model.draft.Name)
 	}
 }
@@ -154,7 +154,7 @@ func TestTextEditorForForwardedPorts(t *testing.T) {
 			session.press("enter")
 
 			if testCase.wantRefusal != "" {
-				if session.model.editor == nil {
+				if session.openedEditor() == nil {
 					t.Fatal("the editor closed although the input is invalid")
 				}
 				session.expectText("This value cannot be used:", testCase.wantRefusal)
@@ -163,7 +163,7 @@ func TestTextEditorForForwardedPorts(t *testing.T) {
 				}
 				return
 			}
-			if session.model.editor != nil {
+			if session.openedEditor() != nil {
 				t.Fatalf("the input was refused:\n%s", session.text())
 			}
 			if session.model.draft.PortCount != testCase.wantCount {
@@ -187,7 +187,7 @@ func TestTextEditorForTheMemoryLimit(t *testing.T) {
 		session.press("ctrl+u")
 		session.typeText(refused.typed)
 		session.press("enter")
-		if session.model.editor == nil {
+		if session.openedEditor() == nil {
 			t.Fatalf("the editor accepted %q", refused.typed)
 		}
 		session.expectText(refused.message)
@@ -196,7 +196,7 @@ func TestTextEditorForTheMemoryLimit(t *testing.T) {
 	session.press("ctrl+u")
 	session.typeText("0")
 	session.press("enter")
-	if session.model.editor != nil || session.model.draft.MemoryLimitGB != 0 {
+	if session.openedEditor() != nil || session.model.draft.MemoryLimitGB != 0 {
 		t.Fatalf("0 was not accepted; the limit is %d", session.model.draft.MemoryLimitGB)
 	}
 	session.expectText("Memory limit no limit")
@@ -219,24 +219,72 @@ func TestTheMenuSaysWhenPodmanCannotLimitMemory(t *testing.T) {
 	session.expectText("a limit has no effect")
 }
 
-func TestTextEditorForTheSharedFolder(t *testing.T) {
+func TestFieldsEditorForTheSharedFolder(t *testing.T) {
 	session := start(t, createOptions())
 
-	session.open("Shared folder")
-	session.expectText("> ~/aibox/{name}", "Security: Programs in the box can read, change and delete everything in this folder")
+	session.open(sharedFolderTitle)
+	session.expectText("> On your host computer ~/aibox/{name} In the box ~/host-share", "~ stands for your home directory",
+		"Security: Programs in the box can read, change and delete everything in this folder")
 	session.press("ctrl+u")
 	session.typeText("~")
 	session.press("enter")
-	session.expectText("would expose your whole home directory to the box")
+	session.expectText("These values cannot be used:", "would expose your whole home directory to the box")
 
 	session.press("ctrl+u")
 	session.typeText("~/work/{name}")
-	session.press("enter")
+	session.press("down")
+	session.expectText("On your host computer ~/work/{name} > In the box ~/host-share", "the shared folder hides it")
+	session.press("ctrl+u")
+	session.typeText("projects")
+	// Both fields are stored, whichever is highlighted.
+	session.press("up", "enter")
 
-	if session.model.draft.SharedFolder != "~/work/{name}" {
-		t.Errorf("the shared folder is %q", session.model.draft.SharedFolder)
+	draft := session.model.draft
+	if draft.SharedFolder != "~/work/{name}" || draft.SharedFolderName != "projects" {
+		t.Errorf("the shared folder is %q, and %q in the box", draft.SharedFolder, draft.SharedFolderName)
 	}
-	session.expectText("Shared folder /home/anna/work/demo")
+	session.expectText("> Shared folder (host → box) ~/work/demo → ~/projects")
+}
+
+func TestFieldsEditorKeepsEveryValueOnEsc(t *testing.T) {
+	session := start(t, createOptions())
+	session.open(sharedFolderTitle)
+	session.typeText("-changed")
+	session.press("tab")
+	session.typeText("-changed")
+	session.press("esc")
+
+	session.expectText("~/aibox/demo → ~/host-share")
+	if session.model.hasChanges() {
+		t.Error("esc changed the draft")
+	}
+}
+
+func TestFieldsEditorForTheNameOfTheSharedFolderInTheBox(t *testing.T) {
+	for _, test := range []struct{ typed, wantStored, wantShown string }{
+		{"projects", "projects", "~/projects"},
+		{"~/code", "code", "~/code"},
+		// The usual name, typed or left empty, is as if it was never changed.
+		{"host-share", "", "~/host-share"},
+		{"", "", "~/host-share"},
+	} {
+		options := createOptions()
+		options.Draft.SharedFolderName = "earlier"
+		session := start(t, options)
+		session.open(sharedFolderTitle)
+		session.press("down", "ctrl+u")
+		session.typeText("work/webshop")
+		session.press("enter")
+		session.expectText("These values cannot be used:", "use one name without slashes")
+
+		session.press("ctrl+u")
+		session.typeText(test.typed)
+		session.press("enter")
+		if session.model.draft.SharedFolderName != test.wantStored {
+			t.Errorf("typing %q stored %q, want %q", test.typed, session.model.draft.SharedFolderName, test.wantStored)
+		}
+		session.expectText("~/aibox/demo → " + test.wantShown)
+	}
 }
 
 func TestTextEditorRefusesTheSharedFolderOfAnotherBoxAtOnce(t *testing.T) {
@@ -249,7 +297,7 @@ func TestTextEditorRefusesTheSharedFolderOfAnotherBoxAtOnce(t *testing.T) {
 			options.OtherBoxes = []box.Box{{Name: "shop", SharedFolder: "/home/anna/work/shop"}}
 			session := start(t, options)
 
-			session.open("Shared folder")
+			session.open(sharedFolderTitle)
 			for _, overlapping := range []string{"~/work/shop", "~/work/shop/{name}", "~/work"} {
 				session.press("ctrl+u")
 				session.typeText(overlapping)
@@ -326,7 +374,7 @@ func TestAnIncompleteDraftDoesNotBlockOtherSettings(t *testing.T) {
 	session.typeText("43")
 	session.press("enter")
 
-	if session.model.editor != nil || session.model.draft.Release != "43" {
+	if session.openedEditor() != nil || session.model.draft.Release != "43" {
 		t.Errorf("the release was not accepted:\n%s", session.text())
 	}
 }
@@ -335,7 +383,7 @@ func TestListEditorChangesThePackages(t *testing.T) {
 	options := createOptions()
 	options.Draft.Packages = []string{"git", "make"}
 	session := start(t, options)
-	session.expectText("Packages 2 packages")
+	session.expectText("System fedora latest, 2 packages")
 
 	session.open("Packages")
 	session.expectText("git", "make", "ctrl+s accept", "ctrl+r reset to the default list", "esc back without change")
@@ -361,7 +409,7 @@ func TestListEditorReportsInvalidPackageNames(t *testing.T) {
 	session.typeText("rm;-rf")
 	session.press("enter", "ctrl+s")
 
-	if session.model.editor == nil {
+	if session.openedEditor() == nil {
 		t.Fatal("the editor closed although a package name is invalid")
 	}
 	session.expectText("This list cannot be used:", `"rm;-rf" is not a valid package name`)
@@ -430,7 +478,7 @@ func TestListEditorFillsTheWindow(t *testing.T) {
 
 func TestTextFieldFollowsTheWindowWidth(t *testing.T) {
 	session := start(t, createOptions())
-	session.open("Shared folder")
+	session.open(sharedFolderTitle)
 	session.press("ctrl+u")
 	session.typeText(strings.Repeat("long-folder-name/", 10))
 
@@ -471,7 +519,7 @@ func TestEnterOnAnAgentWithNothingTickedSaysWhatEnterDoes(t *testing.T) {
 	// entry and press enter. That would leave the box without the agent.
 	session.press("down", "enter")
 
-	if session.model.editor == nil {
+	if session.openedEditor() == nil {
 		t.Fatal("the list closed with nothing ticked, and without a word")
 	}
 	session.expectText("Nothing is ticked.", "Press space to tick Claude Code", "Press enter again to go on with nothing ticked")
@@ -495,8 +543,8 @@ func TestEnterTwiceAcceptsAListWithNothingTicked(t *testing.T) {
 
 	session.press("enter", "enter")
 
-	if session.model.editor != nil || session.model.draft.Agents != nil {
-		t.Errorf("editor open: %v, agents: %v; want the list closed with no agent", session.model.editor != nil, session.model.draft.Agents)
+	if session.openedEditor() != nil || session.model.draft.Agents != nil {
+		t.Errorf("editor open: %v, agents: %v; want the list closed with no agent", session.openedEditor() != nil, session.model.draft.Agents)
 	}
 }
 
@@ -507,7 +555,7 @@ func TestTheHintAboutEnterDoesNotGetInTheWay(t *testing.T) {
 	session := start(t, options)
 	session.open("AI agents")
 	session.press("down", "down", "space", "enter")
-	if session.model.editor != nil {
+	if session.openedEditor() != nil {
 		t.Error("the list stayed open after its last agent was unticked on purpose")
 	}
 
@@ -515,7 +563,7 @@ func TestTheHintAboutEnterDoesNotGetInTheWay(t *testing.T) {
 	session = start(t, options)
 	session.open("AI agents")
 	session.press("enter")
-	if session.model.editor != nil {
+	if session.openedEditor() != nil {
 		t.Error("the list stayed open although an agent is ticked")
 	}
 
@@ -545,7 +593,7 @@ func TestEscLeavesTheAgentsAsTheyWere(t *testing.T) {
 	session.open("AI agents")
 	session.press("space", "esc")
 
-	if session.model.editor != nil || session.model.draft.Agents != nil {
+	if session.openedEditor() != nil || session.model.draft.Agents != nil {
 		t.Errorf("esc should close the editor without change, got agents %v", session.model.draft.Agents)
 	}
 	// Opened again, the editor shows the stored value, not the abandoned tick.
